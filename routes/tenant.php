@@ -263,9 +263,6 @@ Route::middleware([
             Route::post('modules/{module}/lessons/{lesson}/video/retry', [ModuleLessonController::class, 'retryVideoProcessing'])->name('tenant.admin.modules.lessons.video.retry');
             Route::get('modules/{module}/lessons/{lesson}/scorm/preview', [ScormPreviewController::class, 'show'])
                 ->name('tenant.admin.modules.lessons.scorm.preview');
-            Route::get('modules/{module}/lessons/{lesson}/scorm/files/{path?}', [ScormPreviewController::class, 'asset'])
-                ->where('path', '.*')
-                ->name('tenant.admin.modules.lessons.scorm.file');
             Route::put('modules/{module}/lessons/{lesson}/scorm', [ModuleLessonController::class, 'updateScormContent'])->name('tenant.admin.modules.lessons.scorm.update');
             Route::post('modules/{module}/lessons/{lesson}/scorm/upload', [ModuleLessonController::class, 'uploadScormContent'])->name('tenant.admin.modules.lessons.scorm.upload');
             Route::post('modules/{module}/lessons/{lesson}/scorm/retry', [ModuleLessonController::class, 'retryScormProcessing'])->name('tenant.admin.modules.lessons.scorm.retry');

@@ -121,7 +121,6 @@ final class ScormPackageAsset
                 'Content-Type' => $mime,
                 'Cache-Control' => 'no-store',
                 'X-Content-Type-Options' => 'nosniff',
-                'Permissions-Policy' => 'autoplay=*, fullscreen=*, unload=*',
             ]);
         }
 
@@ -140,9 +139,7 @@ final class ScormPackageAsset
 
     private function injectScormApiShim(string $html): string
     {
-        $shim = <<<'HTML'
-<script>(function(){try{var p=window.parent;if(p&&p!==window){window.API=window.API||p.API;window.API_1484_11=window.API_1484_11||p.API_1484_11;}}catch(e){}try{var orig=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){var el=this,res=orig.apply(el,arguments);if(!res||typeof res.catch!=="function")return res;return res.catch(function(err){if(!err||err.name!=="NotAllowedError")throw err;el.muted=true;el.setAttribute("playsinline","");return orig.call(el);});};}catch(e){}})();</script>
-HTML;
+        $shim = '<script>(function(){try{var p=window.parent; if(!p||p===window) return; window.API=window.API||p.API; window.API_1484_11=window.API_1484_11||p.API_1484_11;}catch(e){}})();</script>';
         $fitCss = '<style id="csm-scorm-fit">html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;}</style>';
         $inject = $fitCss.$shim;
 

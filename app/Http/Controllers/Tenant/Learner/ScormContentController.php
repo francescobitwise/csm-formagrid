@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Tenant\Learner;
 
+use App\Enums\TenantPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant\Enrollment;
 use App\Models\Tenant\ScormPackage;
+use App\Models\Tenant\User;
 use App\Services\CourseScheduleService;
 use App\Services\LessonSequentialAccessService;
 use App\Support\ScormPackageAsset;
+use App\Support\TenantPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -36,6 +39,10 @@ class ScormContentController extends Controller
 
         $lesson = $pkg->lesson;
         abort_unless($lesson !== null, 404);
+
+        if ($user instanceof User && TenantPermissions::allows($user, TenantPermission::ContentLessons)) {
+            return $this->assets->respond($pkg, $path);
+        }
 
         $enrollment = Enrollment::query()
             ->where('user_id', $user->id)

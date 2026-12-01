@@ -19,6 +19,8 @@ function createScormRuntime(config) {
     };
 
     const flush = (event = null) => {
+        if (config.record === false) return Promise.resolve();
+
         const payload = {
             package_id: config.packageId,
             enrollment_id: config.enrollmentId,
@@ -136,9 +138,29 @@ function createScormRuntime(config) {
 }
 
 globalThis.initScormRuntime = function initScormRuntime(config) {
-    if (!config?.packageId || !config?.enrollmentId || !config?.csrfToken) {
+    if (!config?.packageId) {
+        return;
+    }
+    if (config.record !== false && (!config.enrollmentId || !config.csrfToken)) {
         return;
     }
     createScormRuntime(config);
 };
+
+function bootScormPreview() {
+    const frame = document.querySelector("#scorm-frame[data-scorm-record='0']");
+    if (!frame || frame.dataset.scormRuntimeReady === "1") return;
+    frame.dataset.scormRuntimeReady = "1";
+    globalThis.initScormRuntime({
+        packageId: frame.dataset.packageId || "",
+        record: false,
+        initialCmi: null,
+    });
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootScormPreview);
+} else {
+    bootScormPreview();
+}
 

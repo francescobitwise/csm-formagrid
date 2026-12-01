@@ -28,6 +28,11 @@ class ScormPackage extends Model
         return $this->belongsTo(Lesson::class);
     }
 
+    /**
+     * URL diretto dell'oggetto di launch sul disco media.
+     * Non usarlo per aprire il pacchetto: la firma copre solo quel file e le risorse relative restano inaccessibili.
+     * La riproduzione passa da ScormContentController (allievo) o ScormPreviewController (admin).
+     */
     public function launchUrl(): string
     {
         if (! is_string($this->s3_path) || $this->s3_path === '') {

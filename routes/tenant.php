@@ -13,6 +13,7 @@ use App\Http\Controllers\Tenant\Admin\LearnerController;
 use App\Http\Controllers\Tenant\Admin\LearnerImpersonationController;
 use App\Http\Controllers\Tenant\Admin\ModuleController;
 use App\Http\Controllers\Tenant\Admin\ModuleLessonController;
+use App\Http\Controllers\Tenant\Admin\ScormPreviewController;
 use App\Http\Controllers\Tenant\Admin\StaffAuditLogController;
 use App\Http\Controllers\Tenant\Admin\StaffController;
 use App\Http\Controllers\Tenant\Admin\TenantProfileController;
@@ -260,6 +261,11 @@ Route::middleware([
                 ->name('tenant.admin.modules.lessons.video.preview.file');
             Route::put('modules/{module}/lessons/{lesson}/video', [ModuleLessonController::class, 'updateVideoContent'])->name('tenant.admin.modules.lessons.video.update');
             Route::post('modules/{module}/lessons/{lesson}/video/retry', [ModuleLessonController::class, 'retryVideoProcessing'])->name('tenant.admin.modules.lessons.video.retry');
+            Route::get('modules/{module}/lessons/{lesson}/scorm/preview', [ScormPreviewController::class, 'show'])
+                ->name('tenant.admin.modules.lessons.scorm.preview');
+            Route::get('modules/{module}/lessons/{lesson}/scorm/files/{path?}', [ScormPreviewController::class, 'asset'])
+                ->where('path', '.*')
+                ->name('tenant.admin.modules.lessons.scorm.file');
             Route::put('modules/{module}/lessons/{lesson}/scorm', [ModuleLessonController::class, 'updateScormContent'])->name('tenant.admin.modules.lessons.scorm.update');
             Route::post('modules/{module}/lessons/{lesson}/scorm/upload', [ModuleLessonController::class, 'uploadScormContent'])->name('tenant.admin.modules.lessons.scorm.upload');
             Route::post('modules/{module}/lessons/{lesson}/scorm/retry', [ModuleLessonController::class, 'retryScormProcessing'])->name('tenant.admin.modules.lessons.scorm.retry');

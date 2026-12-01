@@ -1,6 +1,5 @@
 @php
     $sStatus = (string) ($scorm?->status?->value ?? $scorm?->status ?? 'processing');
-    $launchUrl = $scorm?->launchUrl() ?: '';
     $hasPackage = $scorm && (string) ($scorm->s3_path ?? '') !== '';
 @endphp
 
@@ -74,8 +73,8 @@
                 </button>
             </form>
         @endif
-        @if ($sStatus === 'ready' && $launchUrl !== '')
-            <a href="{{ $launchUrl }}" target="_blank" rel="noreferrer" class="btn btn-ghost btn-xs gap-1">
+        @if ($sStatus === 'ready' && $hasPackage)
+            <a href="{{ route('tenant.admin.modules.lessons.scorm.preview', [$module, $lesson]) }}" target="_blank" rel="noreferrer" class="btn btn-ghost btn-xs gap-1" title="Anteprima sul sito">
                 <i class="ph ph-arrow-square-out text-sm" aria-hidden="true"></i>
                 Apri launch
             </a>

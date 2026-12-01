@@ -53,6 +53,7 @@
                         data-enrollment-id="{{ $enrollment->id }}"
                         data-csrf-token="{{ csrf_token() }}"
                         class="learner-scorm-frame"
+                        allow="autoplay; fullscreen; unload"
                         allowfullscreen
                     ></iframe>
                 </div>

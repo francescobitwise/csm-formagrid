@@ -11,6 +11,7 @@ use App\Models\Tenant\ScormTracking;
 use App\Services\CourseScheduleService;
 use App\Services\LearnerCourseProgress;
 use App\Services\LessonSequentialAccessService;
+use App\Support\ScormPackageAsset;
 use Illuminate\Http\Request;
 
 class LessonController extends Controller
@@ -126,7 +127,9 @@ class LessonController extends Controller
 
         return match ((string) ($lesson->type?->value ?? $lesson->type)) {
             'video' => view('tenant.learner.lessons.video', $viewData),
-            'scorm' => view('tenant.learner.lessons.scorm', $viewData),
+            'scorm' => response()
+                ->view('tenant.learner.lessons.scorm', $viewData)
+                ->header('Permissions-Policy', ScormPackageAsset::FRAME_POLICY),
             default => view('tenant.learner.lessons.document', $viewData),
         };
     }

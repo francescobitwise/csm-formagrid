@@ -44,6 +44,7 @@
                     data-package-id="{{ $lesson->scormPackage->id }}"
                     data-scorm-record="0"
                     class="learner-scorm-frame"
+                    allow="autoplay; fullscreen; unload"
                     allowfullscreen
                 ></iframe>
             </div>

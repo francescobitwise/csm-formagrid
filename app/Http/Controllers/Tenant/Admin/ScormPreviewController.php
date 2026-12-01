@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant\Lesson;
 use App\Models\Tenant\Module;
 use App\Models\Tenant\ScormPackage;
+use App\Support\ScormPackageAsset;
 use Illuminate\Http\Response;
 
 /**
@@ -31,6 +32,6 @@ final class ScormPreviewController extends Controller
         return response()->view('tenant.admin.modules.scorm-preview', [
             'module' => $module,
             'lesson' => $lesson,
-        ]);
+        ])->header('Permissions-Policy', ScormPackageAsset::FRAME_POLICY);
     }
 }

@@ -16,11 +16,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class ScormPackageAsset
 {
-    /**
-     * Chrome blocca unload negli iframe se la pagina non lo riabilita.
-     * Senza questo header il player SCORM si ferma all'avvio.
-     */
-    public const FRAME_POLICY = 'unload=(self), autoplay=(self)';
     public function launchRelativePath(ScormPackage $pkg): string
     {
         $fromManifest = data_get($pkg->manifest, 'launch_path');
@@ -126,7 +121,6 @@ final class ScormPackageAsset
                 'Content-Type' => $mime,
                 'Cache-Control' => 'no-store',
                 'X-Content-Type-Options' => 'nosniff',
-                'Permissions-Policy' => self::FRAME_POLICY,
             ]);
         }
 
@@ -145,10 +139,7 @@ final class ScormPackageAsset
 
     private function injectScormApiShim(string $html): string
     {
-        $html = preg_replace('/\s(?:onunload)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? $html;
-        $shim = <<<'HTML'
-<script>(function(){try{var p=window.parent;if(p&&p!==window){window.API=window.API||p.API;window.API_1484_11=window.API_1484_11||p.API_1484_11;}}catch(e){}try{var add=EventTarget.prototype.addEventListener,rem=EventTarget.prototype.removeEventListener;function map(t){return t==="unload"?"pagehide":t;}EventTarget.prototype.addEventListener=function(t,l,o){return add.call(this,map(t),l,o);};EventTarget.prototype.removeEventListener=function(t,l,o){return rem.call(this,map(t),l,o);};var slot=null;Object.defineProperty(window,"onunload",{configurable:true,enumerable:true,get:function(){return slot;},set:function(fn){slot=typeof fn==="function"?fn:null;window.onpagehide=slot;}});}catch(e){}try{var play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){var el=this,res=play.apply(el,arguments);if(!res||typeof res.catch!=="function")return res;return res.catch(function(err){if(!err||err.name!=="NotAllowedError")throw err;el.muted=true;el.setAttribute("playsinline","");return play.call(el);});};}catch(e){}})();</script>
-HTML;
+        $shim = '<script>(function(){try{var p=window.parent; if(!p||p===window) return; window.API=window.API||p.API; window.API_1484_11=window.API_1484_11||p.API_1484_11;}catch(e){}})();</script>';
         $fitCss = '<style id="csm-scorm-fit">html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;}</style>';
         $inject = $fitCss.$shim;
 

@@ -79,6 +79,7 @@
                 title="{{ $lesson->title }}"
                 src="{{ $frameUrl }}"
                 class="learner-scorm-frame"
+                allow="autoplay; fullscreen; unload; encrypted-media; picture-in-picture"
                 allowfullscreen
             ></iframe>
         </div>

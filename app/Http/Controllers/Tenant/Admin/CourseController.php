@@ -74,7 +74,7 @@ class CourseController extends Controller
             'statuses' => CourseStatus::cases(),
             'createCompanies' => $canManageCourses ? Company::query()->orderBy('name')->get() : collect(),
             'createLearners' => $canManageCourses
-                ? User::query()->where('role', UserRole::Learner)->orderBy('name')->get()
+                ? User::query()->where('role', UserRole::Learner)->with('company:id,name')->orderBy('name')->get()
                 : collect(),
         ]);
     }
@@ -798,7 +798,7 @@ class CourseController extends Controller
             'course' => $course,
             'statuses' => CourseStatus::cases(),
             'companies' => Company::query()->orderBy('name')->get(),
-            'learners' => User::query()->where('role', UserRole::Learner)->orderBy('name')->get(),
+            'learners' => User::query()->where('role', UserRole::Learner)->with('company:id,name')->orderBy('name')->get(),
             'assignedCompanyIds' => $course->assignedCompanies->pluck('id')->all(),
             'assignedLearnerIds' => $course->assignedUsers->pluck('id')->all(),
         ]);

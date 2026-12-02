@@ -101,30 +101,28 @@
 
     <div class="grid gap-4 md:grid-cols-2">
         <div class="form-control w-full">
-            <label class="label" for="create_course_assigned_company_ids">
+            <label class="label">
                 <span class="label-text">Disponibile per aziende</span>
             </label>
-            <select id="create_course_assigned_company_ids" name="assigned_company_ids[]" class="select select-bordered h-32 w-full" multiple>
-                @php($selectedCompanies = old('assigned_company_ids', []))
-                @foreach(($createCompanies ?? []) as $company)
-                    <option value="{{ $company->id }}" @selected(in_array($company->id, $selectedCompanies))>{{ $company->name }}</option>
-                @endforeach
-            </select>
+            <x-ui.assignment-picker
+                name="assigned_company_ids[]"
+                search-placeholder="Cerca azienda"
+                :selected="old('assigned_company_ids', [])"
+                :items="collect($createCompanies ?? [])->map(fn ($company) => ['id' => (string) $company->id, 'label' => (string) $company->name])->all()"
+            />
             @error('assigned_company_ids') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
         </div>
 
         <div class="form-control w-full">
-            <label class="label" for="create_course_assigned_user_ids">
+            <label class="label">
                 <span class="label-text">Disponibile per corsisti specifici</span>
             </label>
-            <select id="create_course_assigned_user_ids" name="assigned_user_ids[]" class="select select-bordered h-32 w-full" multiple>
-                @php($selectedLearners = old('assigned_user_ids', []))
-                @foreach(($createLearners ?? []) as $learner)
-                    <option value="{{ $learner->id }}" @selected(in_array($learner->id, $selectedLearners))>
-                        {{ $learner->name }} — {{ $learner->email }}
-                    </option>
-                @endforeach
-            </select>
+            <x-ui.assignment-picker
+                name="assigned_user_ids[]"
+                search-placeholder="Cerca nome, email o azienda"
+                :selected="old('assigned_user_ids', [])"
+                :items="collect($createLearners ?? [])->map(fn ($learner) => ['id' => (string) $learner->id, 'label' => (string) $learner->name, 'hint' => trim((string) $learner->email.($learner->company?->name ? ' · '.$learner->company->name : ''))])->all()"
+            />
             @error('assigned_user_ids') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
         </div>
     </div>

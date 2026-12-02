@@ -254,33 +254,31 @@
 
                 <div class="grid gap-6 md:grid-cols-2">
                     <div class="form-control w-full">
-                        <label class="label" for="assigned_company_ids">
+                        <label class="label">
                             <span class="label-text">Disponibile per aziende</span>
                         </label>
                         <p class="mb-2 text-xs text-base-content/60">Seleziona una o più aziende. Se vuoto, il corso non compare ai corsisti (a meno di assegnazione diretta).</p>
-                        <select id="assigned_company_ids" name="assigned_company_ids[]" class="select select-bordered w-full h-40" multiple>
-                            @php($selectedCompanies = old('assigned_company_ids', $assignedCompanyIds ?? []))
-                            @foreach(($companies ?? []) as $company)
-                                <option value="{{ $company->id }}" @selected(in_array($company->id, $selectedCompanies, true))>{{ $company->name }}</option>
-                            @endforeach
-                        </select>
+                        <x-ui.assignment-picker
+                            name="assigned_company_ids[]"
+                            search-placeholder="Cerca azienda"
+                            :selected="old('assigned_company_ids', $assignedCompanyIds ?? [])"
+                            :items="collect($companies ?? [])->map(fn ($company) => ['id' => (string) $company->id, 'label' => (string) $company->name])->all()"
+                        />
                         @error('assigned_company_ids') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
                         @error('assigned_company_ids.*') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
                     </div>
 
                     <div class="form-control w-full">
-                        <label class="label" for="assigned_user_ids">
+                        <label class="label">
                             <span class="label-text">Disponibile per corsisti specifici</span>
                         </label>
                         <p class="mb-2 text-xs text-base-content/60">Assegnazione diretta a singoli corsisti (oltre alle aziende). Utile per eccezioni.</p>
-                        <select id="assigned_user_ids" name="assigned_user_ids[]" class="select select-bordered w-full h-40" multiple>
-                            @php($selectedLearners = old('assigned_user_ids', $assignedLearnerIds ?? []))
-                            @foreach(($learners ?? []) as $learner)
-                                <option value="{{ $learner->id }}" @selected(in_array($learner->id, $selectedLearners, true))>
-                                    {{ $learner->name }} — {{ $learner->email }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-ui.assignment-picker
+                            name="assigned_user_ids[]"
+                            search-placeholder="Cerca nome, email o azienda"
+                            :selected="old('assigned_user_ids', $assignedLearnerIds ?? [])"
+                            :items="collect($learners ?? [])->map(fn ($learner) => ['id' => (string) $learner->id, 'label' => (string) $learner->name, 'hint' => trim((string) $learner->email.($learner->company?->name ? ' · '.$learner->company->name : ''))])->all()"
+                        />
                         @error('assigned_user_ids') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
                         @error('assigned_user_ids.*') <div class="mt-2 text-sm text-error">{{ $message }}</div> @enderror
                     </div>

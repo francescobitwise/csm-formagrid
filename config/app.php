@@ -54,10 +54,6 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    // Canonical base domain for the central app (landlord),
-    // used for generating tenant domains like {tenant}.{central_domain}.
-    'central_domain' => env('CENTRAL_DOMAIN', 'localhost'),
-
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

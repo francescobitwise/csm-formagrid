@@ -6,7 +6,6 @@ use App\Http\Middleware\EnsureTenantStaff;
 use App\Http\Middleware\RecordPlatformSession;
 use App\Http\Middleware\RedirectCompanyReportViewer;
 use App\Http\Middleware\RedirectIfTenantMustChangePassword;
-use App\Http\Middleware\RoleMiddleware;
 use App\Support\TenantPermissions;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Console\Scheduling\Schedule;
@@ -32,7 +31,6 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'guest' => RedirectIfAuthenticated::class,
-            'role' => RoleMiddleware::class,
             'tenant.staff' => EnsureTenantStaff::class,
             'tenant.permission' => EnsureTenantPermission::class,
             'tenant.must_change_password' => RedirectIfTenantMustChangePassword::class,

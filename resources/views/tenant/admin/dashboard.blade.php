@@ -1,13 +1,5 @@
 <x-layouts.tenant :title="'Admin — '.tenant('id')">
     <x-ui.page>
-        @if ($errors->has('billing'))
-            <div class="px-4 pt-2 lg:px-6">
-                <x-ui.alert type="warning" class="mb-4">
-                    {{ $errors->first('billing') }}
-                </x-ui.alert>
-            </div>
-        @endif
-
         <x-ui.page-header title="Panoramica piattaforma" subtitle="Monitora le performance della formazione.">
             <x-slot:actions>
                 @tenantcan('reports.view')

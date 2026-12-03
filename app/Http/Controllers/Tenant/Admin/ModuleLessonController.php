@@ -13,7 +13,6 @@ use App\Models\Tenant\Lesson;
 use App\Models\Tenant\Module;
 use App\Models\Tenant\ScormPackage;
 use App\Models\Tenant\VideoLesson;
-use App\Services\TenantQuotaService;
 use App\Support\DurationFormat;
 use App\Support\LessonDuration;
 use App\Support\LessonTitle;
@@ -291,7 +290,7 @@ class ModuleLessonController extends Controller
         return back()->with('toast', 'Contenuto SCORM aggiornato.');
     }
 
-    public function uploadScormContent(Request $request, Module $module, Lesson $lesson, TenantQuotaService $quota)
+    public function uploadScormContent(Request $request, Module $module, Lesson $lesson)
     {
         abort_unless($lesson->module_id === $module->id, 404);
 
@@ -377,7 +376,7 @@ class ModuleLessonController extends Controller
         return back()->with('toast', 'Retry elaborazione SCORM avviato.');
     }
 
-    public function uploadDocumentContent(Request $request, Module $module, Lesson $lesson, TenantQuotaService $quota)
+    public function uploadDocumentContent(Request $request, Module $module, Lesson $lesson)
     {
         abort_unless($lesson->module_id === $module->id, 404);
         abort_unless((string) ($lesson->type?->value ?? $lesson->type) === LessonType::Document->value, 404);

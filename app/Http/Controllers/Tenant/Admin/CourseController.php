@@ -13,7 +13,6 @@ use App\Models\Tenant\Lesson;
 use App\Models\Tenant\User;
 use App\Services\CourseAutoEnrollmentService;
 use App\Services\SessionLessonProgressService;
-use App\Services\TenantQuotaService;
 use App\Services\WatchTimeSessionImportService;
 use App\Services\WatchTimeSessionService;
 use App\Support\MediaStorage;
@@ -748,7 +747,7 @@ class CourseController extends Controller
         return redirect()->route('tenant.admin.courses.index', ['create' => 1]);
     }
 
-    public function store(Request $request, TenantQuotaService $quota)
+    public function store(Request $request)
     {
         $data = $this->validatedCourseFields($request);
 
@@ -804,7 +803,7 @@ class CourseController extends Controller
         ]);
     }
 
-    public function update(Request $request, Course $course, TenantQuotaService $quota)
+    public function update(Request $request, Course $course)
     {
         $data = $this->validatedCourseFields($request);
 

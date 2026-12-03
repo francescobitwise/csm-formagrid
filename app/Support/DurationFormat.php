@@ -33,16 +33,22 @@ final class DurationFormat
         return $minutes * 60 + $seconds;
     }
 
-    /** Secondi → "8:03" (senza ore; per durate lunghe: "125:59"). */
+    /** Secondi → "8:03". Da un'ora in poi: "1:42:00". */
     public static function secondsToMmss(?int $seconds): string
     {
         if ($seconds === null || $seconds < 0) {
             return '';
         }
 
-        $m = intdiv($seconds, 60);
         $s = $seconds % 60;
+        $totalMinutes = intdiv($seconds, 60);
+        if ($totalMinutes < 60) {
+            return sprintf('%d:%02d', $totalMinutes, $s);
+        }
 
-        return sprintf('%d:%02d', $m, $s);
+        $h = intdiv($totalMinutes, 60);
+        $m = $totalMinutes % 60;
+
+        return sprintf('%d:%02d:%02d', $h, $m, $s);
     }
 }

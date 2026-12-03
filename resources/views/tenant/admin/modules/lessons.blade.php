@@ -102,7 +102,7 @@
                     <span class="min-w-0 flex-1">Lezione</span>
                     <span class="w-24 shrink-0">Tipo</span>
                     <span class="w-28 shrink-0">Stato</span>
-                    <span class="w-14 shrink-0 text-right">Durata</span>
+                    <span class="w-20 shrink-0 text-right">Durata</span>
                     <span class="w-[5.5rem] shrink-0 text-right">Azioni</span>
                 </div>
                 <div class="lesson-list divide-y divide-base-300/50">

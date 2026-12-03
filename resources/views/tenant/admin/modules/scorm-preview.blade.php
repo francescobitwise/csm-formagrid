@@ -30,7 +30,7 @@
         }
     @endphp
 
-    <div class="mx-auto max-w-5xl px-4 py-6 lg:px-6">
+    <div class="mx-auto w-full max-w-5xl px-4 py-6 lg:px-6">
         <div
             class="learner-scorm-shell overflow-hidden rounded-2xl ring-1 ring-base-300/40"
             style="--scorm-ar-w: {{ $slideW }}; --scorm-ar-h: {{ $slideH }};"

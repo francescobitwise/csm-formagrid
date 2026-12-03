@@ -39,7 +39,7 @@
                     <span class="text-xs text-base-content/50">—</span>
                 @endif
             </span>
-            <span class="hidden w-14 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/60 sm:block" title="Durata indicativa">
+            <span class="hidden w-20 shrink-0 text-right font-mono text-xs tabular-nums text-base-content/60 sm:block" title="Durata indicativa">
                 @if ($lessonSec !== null)
                     {{ \App\Support\DurationFormat::secondsToMmss($lessonSec) }}
                 @else

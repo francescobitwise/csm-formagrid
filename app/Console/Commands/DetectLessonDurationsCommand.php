@@ -74,6 +74,11 @@ class DetectLessonDurationsCommand extends Command
             return $fromPlayer;
         }
 
+        $fromSlides = $this->slidePlayerSeconds($package);
+        if ($fromSlides !== null) {
+            return $fromSlides;
+        }
+
         $manifest = is_array($package->manifest) ? $package->manifest : [];
 
         if (is_numeric($manifest['duration_seconds'] ?? null) && (int) $manifest['duration_seconds'] > 0) {
@@ -127,6 +132,27 @@ class DetectLessonDurationsCommand extends Command
         }
 
         return MediaDuration::iSpringHtmlSeconds((string) Storage::disk($disk)->get($key));
+    }
+
+    /**
+     * Player a slide: `dati-corso.js` sta accanto al file di lancio.
+     */
+    private function slidePlayerSeconds(ScormPackage $package): ?int
+    {
+        $launch = ltrim(str_replace('\\', '/', (string) $package->s3_path), '/');
+        if ($launch === '') {
+            return null;
+        }
+
+        $dir = trim(dirname($launch), '/');
+        $key = ($dir === '' || $dir === '.') ? 'dati-corso.js' : $dir.'/dati-corso.js';
+
+        $disk = MediaStorage::disk();
+        if (! Storage::disk($disk)->exists($key)) {
+            return null;
+        }
+
+        return MediaDuration::slidePlayerJsSeconds((string) Storage::disk($disk)->get($key));
     }
 
     private function backfillVideo(bool $probeVideo): void

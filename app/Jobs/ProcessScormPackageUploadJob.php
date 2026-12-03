@@ -153,8 +153,9 @@ class ProcessScormPackageUploadJob implements ShouldQueue
      * Durata del contenuto rilevata automaticamente:
      * 1. timeline delle slide iSpring (presInfo): il typicalLearningTime del
      *    manifest è spesso il default 01:00:00 e non la durata reale;
-     * 2. dal manifest (LOM typicalLearningTime, se l'authoring tool la esporta);
-     * 3. altrimenti via ffprobe sul file video più grande del pacchetto
+     * 2. player a slide `dati-corso.js` (`tempi.totale`), che non scrive il LOM;
+     * 3. dal manifest (LOM typicalLearningTime, se l'authoring tool la esporta);
+     * 4. altrimenti via ffprobe sul file video più grande del pacchetto
      *    (copre gli SCORM che incapsulano un semplice mp4).
      */
     private function detectDurationSeconds(string $extractPath, ?string $manifestPath): ?int
@@ -162,6 +163,11 @@ class ProcessScormPackageUploadJob implements ShouldQueue
         $fromPlayer = MediaDuration::iSpringDirectorySeconds($extractPath);
         if ($fromPlayer !== null) {
             return $fromPlayer;
+        }
+
+        $fromSlides = MediaDuration::slidePlayerDirectorySeconds($extractPath);
+        if ($fromSlides !== null) {
+            return $fromSlides;
         }
 
         if ($manifestPath !== null) {

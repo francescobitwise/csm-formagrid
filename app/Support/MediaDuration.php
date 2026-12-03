@@ -251,6 +251,69 @@ final class MediaDuration
     }
 
     /**
+     * Durata di un player a slide con `dati-corso.js` (`window.CORSO.tempi.totale`).
+     * Questi pacchetti non sono iSpring e non dichiarano typicalLearningTime.
+     */
+    public static function slidePlayerDirectorySeconds(string $extractPath): ?int
+    {
+        if (! is_dir($extractPath)) {
+            return null;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($extractPath, \RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if (! $file->isFile() || strtolower($file->getBasename()) !== 'dati-corso.js') {
+                continue;
+            }
+
+            if ($file->getSize() > 2_000_000) {
+                continue;
+            }
+
+            $seconds = self::slidePlayerJsSeconds((string) file_get_contents($file->getPathname()));
+            if ($seconds !== null) {
+                return $seconds;
+            }
+        }
+
+        return null;
+    }
+
+    public static function slidePlayerJsSeconds(string $js): ?int
+    {
+        if ($js === '') {
+            return null;
+        }
+
+        $tempiPos = strpos($js, '"tempi"');
+        if ($tempiPos !== false) {
+            $window = substr($js, $tempiPos, 50_000);
+            if (preg_match('/"totale"\s*:\s*([0-9]+(?:\.[0-9]+)?)/', $window, $m)) {
+                $seconds = (int) round((float) $m[1]);
+                if ($seconds > 0) {
+                    return $seconds;
+                }
+            }
+        }
+
+        if (! preg_match_all('/"durata"\s*:\s*([0-9]+(?:\.[0-9]+)?)/', $js, $matches)) {
+            return null;
+        }
+
+        $total = 0.0;
+        foreach ($matches[1] as $raw) {
+            $total += (float) $raw;
+        }
+
+        $seconds = (int) round($total);
+
+        return $seconds > 0 ? $seconds : null;
+    }
+
+    /**
      * @param  array<string, mixed>  $slide
      */
     private static function iSpringSlideSeconds(array $slide): float

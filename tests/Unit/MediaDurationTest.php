@@ -123,6 +123,47 @@ class MediaDurationTest extends TestCase
     }
 
     #[Test]
+    public function reads_slide_player_total_from_dati_corso(): void
+    {
+        $js = <<<'JS'
+        window.CORSO = {
+         "tempi": {
+          "minimi": [19.9, 50.7],
+          "totale": 3120.5
+         },
+         "slide": [
+          {"audio": "s01.mp3", "durata": 18.58},
+          {"audio": "s02.mp3", "durata": 47.42}
+         ]
+        };
+        JS;
+
+        $this->assertSame(3121, MediaDuration::slidePlayerJsSeconds($js));
+    }
+
+    #[Test]
+    public function sums_slide_player_durata_when_total_is_missing(): void
+    {
+        $js = <<<'JS'
+        window.CORSO = {
+         "slide": [
+          {"durata": 18.58},
+          {"durata": 47.42}
+         ]
+        };
+        JS;
+
+        $this->assertSame(66, MediaDuration::slidePlayerJsSeconds($js));
+    }
+
+    #[Test]
+    public function slide_player_without_duration_returns_null(): void
+    {
+        $this->assertNull(MediaDuration::slidePlayerJsSeconds('window.CORSO = { "titolo": "corso" };'));
+        $this->assertNull(MediaDuration::slidePlayerJsSeconds(''));
+    }
+
+    #[Test]
     public function sums_hls_extinf_durations(): void
     {
         $playlist = <<<'M3U8'

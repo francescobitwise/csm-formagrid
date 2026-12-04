@@ -77,22 +77,31 @@
                                 {{ $learner->credentials_sent_at?->format('d/m/Y H:i') ?? '—' }}
                             </td>
                             <td class="text-right">
-                                <div class="flex flex-wrap justify-end gap-1">
-                                    <button type="button" class="btn btn-ghost btn-xs text-primary" data-modal-open="set-learner-password-{{ $learner->id }}">
-                                        Password
+                                <div class="flex flex-nowrap items-center justify-end gap-0.5">
+                                    <button type="button"
+                                            class="btn btn-ghost btn-sm btn-square text-primary"
+                                            title="Password"
+                                            aria-label="Password"
+                                            data-modal-open="set-learner-password-{{ $learner->id }}">
+                                        <i class="ph ph-key text-lg"></i>
                                     </button>
                                     <form method="post" action="{{ route('tenant.admin.learners.send-credentials', $learner) }}" class="inline">
                                         @csrf
-                                        <button type="submit" class="btn btn-ghost btn-xs text-primary"
+                                        <button type="submit"
+                                                class="btn btn-ghost btn-sm btn-square text-primary"
+                                                title="Invia credenziali"
+                                                aria-label="Invia credenziali"
                                                 onclick="return confirm('Generare una nuova password e inviarla a {{ $learner->email }}?');">
-                                            Invia credenziali
+                                            <i class="ph ph-paper-plane-tilt text-lg"></i>
                                         </button>
                                     </form>
-                                    <x-admin.impersonate-learner :user="$learner" />
+                                    <x-admin.impersonate-learner :user="$learner" icon-only />
                                     <form method="post" action="{{ route('tenant.admin.learners.destroy', $learner) }}" class="inline" onsubmit="return confirm('Eliminare definitivamente questo allievo e i dati associati nel LMS? Per export GDPR usa prima Admin → Compliance. Confermi?');">
                                         @csrf
                                         @method('delete')
-                                        <button type="submit" class="btn btn-ghost btn-xs text-error">Elimina</button>
+                                        <button type="submit" class="btn btn-ghost btn-sm btn-square text-error" title="Elimina" aria-label="Elimina">
+                                            <i class="ph ph-trash text-lg"></i>
+                                        </button>
                                     </form>
                                 </div>
                             </td>

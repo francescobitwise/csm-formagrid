@@ -279,6 +279,35 @@ class LearnerController extends Controller
         return back()->with('toast', 'Nuova password generata e inviata a '.$user->email.'.');
     }
 
+    public function updatePassword(Request $request, User $user): RedirectResponse
+    {
+        $this->ensureLearner($user);
+
+        $data = $request->validateWithBag('learner_password_'.$user->id, [
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'send_credentials_email' => ['sometimes', 'boolean'],
+        ]);
+
+        $plain = $data['password'];
+
+        $user->forceFill([
+            'password' => $plain,
+            'remember_token' => Str::random(60),
+            'must_change_password' => false,
+            'current_session_id' => Str::random(40),
+        ])->save();
+
+        if ($request->boolean('send_credentials_email')) {
+            $user->notify(new TenantLearnerCredentialsNotification($plain, newlyCreated: false));
+            $user->update(['credentials_sent_at' => now()]);
+        }
+
+        return back()->with(
+            'toast',
+            'Password aggiornata per '.$user->email.'.'.($request->boolean('send_credentials_email') ? ' Email inviata.' : '')
+        );
+    }
+
     public function sendCredentialsBulk(Request $request): RedirectResponse
     {
         $data = $request->validate([

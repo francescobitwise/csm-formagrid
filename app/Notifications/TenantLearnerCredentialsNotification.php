@@ -11,7 +11,8 @@ class TenantLearnerCredentialsNotification extends Notification
     use Queueable;
 
     public function __construct(
-        public string $plainPassword
+        public string $plainPassword,
+        public bool $newlyCreated = true,
     ) {}
 
     /**
@@ -35,6 +36,7 @@ class TenantLearnerCredentialsNotification extends Notification
                 'loginUrl' => $loginUrl,
                 'tenantId' => (string) (tenant('id') ?? ''),
                 'appName' => (string) config('app.name'),
+                'newlyCreated' => $this->newlyCreated,
             ]);
     }
 }

@@ -130,6 +130,14 @@
                                         </a>
                                     </li>
                                 @endif
+                                @unless (\App\Support\TenantImpersonation::isActive())
+                                    <li>
+                                        <a href="{{ route('tenant.account.edit') }}" @class(['active' => request()->routeIs('tenant.account.*')])>
+                                            <i class="ph ph-user"></i>
+                                            Account
+                                        </a>
+                                    </li>
+                                @endunless
                                 <li>
                                     <form method="post" action="{{ route('tenant.logout') }}">
                                         @csrf

@@ -90,6 +90,9 @@
                             </td>
                             <td class="text-right">
                                 <div class="flex flex-wrap justify-end gap-1">
+                                    <button type="button" class="btn btn-ghost btn-xs text-primary" data-modal-open="set-learner-password-{{ $learner->id }}">
+                                        Password
+                                    </button>
                                     <form method="post" action="{{ route('tenant.admin.learners.send-credentials', $learner) }}" class="inline">
                                         @csrf
                                         <button type="submit" class="btn btn-ghost btn-xs text-primary"
@@ -127,6 +130,23 @@
                 <button type="submit" form="create-company-learner-form" class="btn btn-primary">Crea allievo</button>
             </x-slot:footer>
         </x-ui.modal>
+
+        @foreach ($learners as $learner)
+            <x-ui.modal
+                id="set-learner-password-{{ $learner->id }}"
+                title="Password di {{ $learner->displayName() }}"
+                :intent="'set_learner_password_'.$learner->id"
+                size="sm"
+            >
+                @include('tenant.admin.learners.partials.password-form', ['learner' => $learner])
+                <x-slot:footer>
+                    <form method="dialog" data-no-loader>
+                        <button type="submit" class="btn btn-ghost">Annulla</button>
+                    </form>
+                    <button type="submit" form="set-learner-password-form-{{ $learner->id }}" class="btn btn-primary">Salva password</button>
+                </x-slot:footer>
+            </x-ui.modal>
+        @endforeach
     </x-ui.page>
 </x-layouts.tenant>
 

@@ -3,12 +3,16 @@
 
 Ciao **{{ $userName }}**,
 
-è stato creato un account **{{ $appName }}**@if($tenantId) per l’organizzazione **{{ $tenantId }}**@endif. Usa i dati qui sotto per accedere (puoi cambiare la password dopo il login da «Password dimenticata» o chiedendo al tuo referente).
+@if($newlyCreated ?? true)
+è stato creato un account **{{ $appName }}**@if($tenantId) per l’organizzazione **{{ $tenantId }}**@endif. Usa i dati qui sotto per accedere (dopo il login puoi cambiare la password da «Account»).
+@else
+la password del tuo account **{{ $appName }}**@if($tenantId) per l’organizzazione **{{ $tenantId }}**@endif è stata aggiornata. Usa i dati qui sotto per accedere.
+@endif
 
 <x-mail::panel>
 **URL:** [{{ $loginUrl }}]({{ $loginUrl }})<br>
 **Email:** {{ $email }}<br>
-**Password temporanea:** `{{ $plainPassword }}`
+**Password{{ ($newlyCreated ?? true) ? ' temporanea' : '' }}:** `{{ $plainPassword }}`
 </x-mail::panel>
 
 <x-mail::button :url="$loginUrl">

@@ -18,6 +18,7 @@ use App\Http\Controllers\Tenant\Admin\StaffAuditLogController;
 use App\Http\Controllers\Tenant\Admin\StaffController;
 use App\Http\Controllers\Tenant\Admin\TenantProfileController;
 use App\Http\Controllers\Tenant\Admin\VideoPreviewController;
+use App\Http\Controllers\Tenant\AccountController;
 use App\Http\Controllers\Tenant\AuthController;
 use App\Http\Controllers\Tenant\ForgotPasswordController;
 use App\Http\Controllers\Tenant\Learner\CertificateController;
@@ -79,6 +80,13 @@ Route::middleware([
 
         return redirect()->route('tenant.login');
     })->name('tenant.home');
+    Route::middleware('auth')->group(function () {
+        Route::get('/account', [AccountController::class, 'edit'])->name('tenant.account.edit');
+        Route::put('/account/password', [AccountController::class, 'updatePassword'])
+            ->middleware('throttle:12,1')
+            ->name('tenant.account.password.update');
+    });
+
     Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('tenant.dashboard');
     Route::get('/courses', [LearnerCourseController::class, 'index'])->middleware('auth')->name('tenant.courses.index');
     Route::post('/courses/{course}/enroll', [LearnerCourseController::class, 'enroll'])->middleware('auth')->name('tenant.courses.enroll');
@@ -156,6 +164,7 @@ Route::middleware([
             Route::post('learners/import', [LearnerController::class, 'importStore'])->middleware('throttle:6,1')->name('tenant.admin.learners.import.store');
             Route::post('learners/send-credentials-bulk', [LearnerController::class, 'sendCredentialsBulk'])->middleware('throttle:12,1')->name('tenant.admin.learners.send-credentials-bulk');
             Route::post('learners/{user}/send-credentials', [LearnerController::class, 'sendCredentials'])->name('tenant.admin.learners.send-credentials');
+            Route::put('learners/{user}/password', [LearnerController::class, 'updatePassword'])->name('tenant.admin.learners.password.update');
             Route::post('learners/{user}/impersonate', [LearnerImpersonationController::class, 'store'])
                 ->middleware('throttle:30,1')
                 ->name('tenant.admin.learners.impersonate');

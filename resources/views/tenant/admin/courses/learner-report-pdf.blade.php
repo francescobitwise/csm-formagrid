@@ -121,7 +121,7 @@
     </div>
 
     <h3 class="h2" style="margin-top: 14px;">Accessi alla piattaforma</h3>
-    <p class="muted" style="margin-top: 4px;">Ingresso e uscita dall’iscrizione in poi. La durata è la permanenza mentre la piattaforma riceve richieste.</p>
+    <p class="muted" style="margin-top: 4px;">Tutti gli ingressi e le uscite. La durata è la permanenza mentre la piattaforma riceve richieste.</p>
     <table>
         <thead>
             <tr>

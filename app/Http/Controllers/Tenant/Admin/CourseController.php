@@ -232,7 +232,7 @@ class CourseController extends Controller
             'total_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->total_seconds ?? 0)),
         ];
 
-        $platformSessions = $this->platformSessionsFor($user, $enrollment);
+        $platformSessions = $this->platformSessionsFor($user);
 
         $platformSummary = [
             'count' => $platformSessions->count(),
@@ -310,7 +310,7 @@ class CourseController extends Controller
             'enrollment' => $enrollment,
             'sessions' => $sessions,
             'sessionSummary' => $sessionSummary,
-            'platformSessions' => $this->platformSessionsFor($enrollment->user, $enrollment),
+            'platformSessions' => $this->platformSessionsFor($enrollment->user),
             'lessons' => $this->lessonsForCourse($course),
         ]);
     }
@@ -504,7 +504,7 @@ class CourseController extends Controller
     /**
      * @return Collection<int, object>
      */
-    private function platformSessionsFor(?User $user, Enrollment $enrollment)
+    private function platformSessionsFor(?User $user)
     {
         if ($user === null) {
             return collect();
@@ -512,7 +512,6 @@ class CourseController extends Controller
 
         return DB::table('platform_sessions')
             ->where('user_id', $user->id)
-            ->when($enrollment->enrolled_at, fn ($query) => $query->where('started_at', '>=', $enrollment->enrolled_at))
             ->orderByDesc('started_at')
             ->get();
     }

@@ -243,7 +243,7 @@
 
         <div class="border-b border-base-300 px-4 py-4 lg:px-6">
             <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
-            <p class="mt-1 text-xs text-base-content/60">Ingresso e uscita dall’iscrizione in poi, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.</p>
+            <p class="mt-1 text-xs text-base-content/60">Tutti gli ingressi e le uscite, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.</p>
         </div>
 
         <div class="overflow-x-auto">

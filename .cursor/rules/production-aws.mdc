@@ -1,0 +1,18 @@
+---
+description: Account AWS di produzione per S3 e backup del database
+alwaysApply: true
+---
+
+# AWS di produzione (Bitwise)
+
+Lo storage S3 e i backup database di **athena.formagrid** in produzione sono sull’account AWS **Bitwise**, non su altri account dell’organizzazione.
+
+- Account ID: `507514178972`
+- Utente IAM: `athena.formagrid`
+- Regione: `eu-west-1`
+- Bucket documenti e backup: `athena-bucket-documents` (`AWS_BACKUP_BUCKET` non è impostato)
+- Prefisso dump: `backups/database/` (file `landlord.sql.gz`)
+- Server: `formagrid-single`, app in `/var/www/athena.formagrid.it`, database `athena_formagrid`
+- Backup giornaliero alle 02:00 UTC con `php artisan backup:database-to-s3`, se `BACKUP_DATABASE_ENABLED=true` e il cron esegue `schedule:run`
+
+Non cercare questi bucket in un altro account AWS. Non scrivere in chat access key o secret.

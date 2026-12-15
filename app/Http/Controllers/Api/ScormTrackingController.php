@@ -24,13 +24,6 @@ use Illuminate\Support\Facades\DB;
 
 class ScormTrackingController extends Controller
 {
-    /**
-     * Completamento calcolato da noi: se il pacchetto non comunica nulla (o è un
-     * semplice video), la lezione viene marcata completata quando il tempo di
-     * visione tracciato lato server raggiunge questa quota della durata dichiarata.
-     */
-    private const WATCH_TIME_COMPLETION_RATIO = 0.95;
-
     public function __construct(
         private readonly EnrollmentProgressService $enrollmentProgressService,
         private readonly WatchTimeSessionService $watchTimeSessionService,
@@ -86,7 +79,7 @@ class ScormTrackingController extends Controller
 
         $this->rememberObservedDuration($lesson, (int) ($payload['media_duration_seconds'] ?? 0));
 
-        $tracking = $this->applyWatchTimeCompletion($tracking, $lesson);
+        $tracking = $this->applyWatchTimeCompletion($tracking);
 
         $enrollment->refresh();
         $this->enrollmentProgressService->refresh($enrollment);
@@ -240,26 +233,18 @@ class ScormTrackingController extends Controller
 
     /**
      * Il pacchetto SCORM spesso non manda mai `completed`. La lezione si chiude
-     * quando il player ha finito la propria timeline e qualcosa è stato visto
-     * davvero: non si confronta quel tempo con la durata scritta in anagrafica.
+     * solo quando il player arriva in fondo alla propria timeline.
      */
-    private function applyWatchTimeCompletion(ScormTracking $tracking, Lesson $lesson): ScormTracking
+    private function applyWatchTimeCompletion(ScormTracking $tracking): ScormTracking
     {
         if (in_array($this->statusValue($tracking), ['completed', 'passed'], true)) {
             return $tracking;
         }
 
         $model = is_array($tracking->data_model) ? $tracking->data_model : [];
-        $watched = (int) ($tracking->watched_seconds ?? 0);
-        $playerDuration = (int) ($model['__player_duration'] ?? 0);
-        $duration = $playerDuration > 0 ? $playerDuration : $this->lessonDurationSeconds($lesson);
-        $threshold = $duration > 0 ? (int) max(1, floor($duration * self::WATCH_TIME_COMPLETION_RATIO)) : 0;
-        $finished = ! empty($model['__reached_end']) || ($threshold > 0 && $watched >= $threshold);
-        if (! $finished) {
+        if (empty($model['__reached_end'])) {
             return $tracking;
         }
-
-        $model['__completed_by_watch_time'] = true;
 
         $tracking->update([
             'status' => 'completed',
@@ -305,7 +290,7 @@ class ScormTrackingController extends Controller
 
     /**
      * Se il player interno comunica una durata e in anagrafica manca o è più corta,
-     * la lezione adotta la durata più lunga vista. Il completamento al 95% usa quel valore.
+     * la lezione adotta la durata più lunga vista.
      */
     private function rememberObservedDuration(Lesson $lesson, int $observed): void
     {

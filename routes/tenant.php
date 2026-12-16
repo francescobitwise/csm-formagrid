@@ -227,6 +227,8 @@ Route::middleware([
                 ->name('tenant.admin.courses.learners.time.sessions.update');
             Route::delete('courses/{course}/learners/{enrollment}/time/sessions/{session}', [CourseController::class, 'destroyLearnerTimeSession'])
                 ->name('tenant.admin.courses.learners.time.sessions.destroy');
+            Route::delete('courses/{course}/learners/{enrollment}/time/sessions', [CourseController::class, 'destroyAllLearnerTimeSessions'])
+                ->name('tenant.admin.courses.learners.time.sessions.destroy-all');
             Route::post('courses/{course}/learners/{enrollment}/time/sessions/import', [CourseController::class, 'importLearnerTimeSessions'])
                 ->middleware('throttle:6,1')
                 ->name('tenant.admin.courses.learners.time.sessions.import');

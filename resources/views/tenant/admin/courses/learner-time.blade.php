@@ -298,6 +298,20 @@
             </table>
         </div>
 
+        @tenantcan('content.courses.manage')
+            @if ($sessions->isNotEmpty())
+                <div class="flex justify-end border-b border-base-300 px-4 py-3 lg:px-6">
+                    <form method="post"
+                          action="{{ route('tenant.admin.courses.learners.time.sessions.destroy-all', [$course, $enrollment]) }}"
+                          onsubmit="return confirm('Eliminare tutte le sessioni di minuti visti di questo corsista su questo corso? Anche quelle fuori dal periodo filtrato. Non si può annullare. Gli accessi alla piattaforma restano.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-outline btn-sm text-error">Elimina tutto</button>
+                    </form>
+                </div>
+            @endif
+        @endtenantcan
+
         @php
             $platformTotalSeconds = (int) $platformSessions->sum(fn ($access) => (int) ($access->total_seconds ?? 0));
         @endphp

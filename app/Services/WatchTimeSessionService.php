@@ -254,6 +254,14 @@ class WatchTimeSessionService
         return $submittedSeconds;
     }
 
+    public function deleteAll(string $enrollmentId, string $courseId): int
+    {
+        return DB::table('watch_time_sessions')
+            ->where('enrollment_id', $enrollmentId)
+            ->where('course_id', $courseId)
+            ->delete();
+    }
+
     public function deleteManual(string $sessionId, string $enrollmentId, string $courseId): bool
     {
         $deleted = DB::table('watch_time_sessions')

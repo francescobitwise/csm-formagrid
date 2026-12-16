@@ -420,6 +420,30 @@ class CourseController extends Controller
         return $this->redirectAfterSessionChange($enrollment, 'Sessione eliminata.', [$lessonId], $lessonProgress);
     }
 
+    public function destroyAllLearnerTimeSessions(Course $course, Enrollment $enrollment, WatchTimeSessionService $sessions, SessionLessonProgressService $lessonProgress)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+
+        $lessonIds = DB::table('watch_time_sessions')
+            ->where('enrollment_id', $enrollment->id)
+            ->where('course_id', $course->id)
+            ->whereNotNull('lesson_id')
+            ->distinct()
+            ->pluck('lesson_id')
+            ->all();
+
+        $deleted = $sessions->deleteAll((string) $enrollment->id, (string) $course->id);
+        if ($deleted === 0) {
+            return back()->with('toast', 'Nessuna sessione da eliminare.');
+        }
+
+        $message = $deleted === 1
+            ? 'Eliminata 1 sessione di minuti visti.'
+            : "Eliminate {$deleted} sessioni di minuti visti.";
+
+        return $this->redirectAfterSessionChange($enrollment, $message, $lessonIds, $lessonProgress);
+    }
+
     public function importLearnerTimeSessions(Request $request, Course $course, Enrollment $enrollment, WatchTimeSessionImportService $import, WatchTimeSessionService $sessions, SessionLessonProgressService $lessonProgress)
     {
         $this->abortUnlessEnrollmentOnCourse($course, $enrollment);

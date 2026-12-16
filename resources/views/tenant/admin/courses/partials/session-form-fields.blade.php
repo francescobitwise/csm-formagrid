@@ -5,6 +5,8 @@
     $videoValue = $videoMinutes ?? 0;
     $scormValue = $scormMinutes ?? 0;
     $selectedLesson = (string) ($lessonId ?? '');
+    $ipValue = (string) ($ipAddress ?? '');
+    $userAgentValue = (string) ($userAgent ?? '');
 @endphp
 
 <div class="grid gap-3 sm:grid-cols-2">
@@ -53,4 +55,22 @@
             </option>
         @endforeach
     </select>
+</div>
+<div class="grid gap-3 sm:grid-cols-2">
+    <div class="form-control w-full">
+        <label class="label py-1" for="ip_address_{{ $prefix }}">
+            <span class="label-text text-xs font-semibold">IP</span>
+        </label>
+        <input id="ip_address_{{ $prefix }}" type="text" name="ip_address" value="{{ $ipValue }}"
+               maxlength="45" placeholder="Facoltativo"
+               class="input input-bordered w-full input-sm font-mono">
+    </div>
+    <div class="form-control w-full">
+        <label class="label py-1" for="user_agent_{{ $prefix }}">
+            <span class="label-text text-xs font-semibold">User agent</span>
+        </label>
+        <input id="user_agent_{{ $prefix }}" type="text" name="user_agent" value="{{ $userAgentValue }}"
+               maxlength="2000" placeholder="Facoltativo, altrimenti Manuale"
+               class="input input-bordered w-full input-sm">
+    </div>
 </div>

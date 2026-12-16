@@ -10,7 +10,7 @@ final class WatchTimeSessionImportService
 {
     /**
      * @param  array<string, string>  $lessonIdsByNormalizedTitle
-     * @return array{rows: list<array{started_at: Carbon, ended_at: Carbon, video_seconds: int, scorm_seconds: int, lesson_id: ?string}>, errors: list<string>}
+     * @return array{rows: list<array{started_at: Carbon, ended_at: Carbon, video_seconds: int, scorm_seconds: int, lesson_id: ?string, ip_address: ?string, user_agent: ?string}>, errors: list<string>}
      */
     public function parse(string $path, array $lessonIdsByNormalizedTitle): array
     {
@@ -125,6 +125,8 @@ final class WatchTimeSessionImportService
             'minuti_video', 'video_minutes', 'video', 'minuti_di_video', 'min_video' => 'minuti_video',
             'minuti_scorm', 'scorm_minutes', 'scorm', 'minuti_di_scorm', 'min_scorm' => 'minuti_scorm',
             'lezione', 'lesson', 'capitolo', 'lesson_title', 'titolo_lezione' => 'lezione',
+            'ip', 'ip_address', 'indirizzo_ip' => 'ip',
+            'user_agent', 'useragent', 'browser' => 'user_agent',
             default => $key,
         };
     }
@@ -133,7 +135,7 @@ final class WatchTimeSessionImportService
      * @param  list<string|null>  $row
      * @param  array<string, int>  $map
      * @param  array<string, string>  $lessonIdsByNormalizedTitle
-     * @return array{row: array{started_at: Carbon, ended_at: Carbon, video_seconds: int, scorm_seconds: int, lesson_id: ?string}}|array{error: string}
+     * @return array{row: array{started_at: Carbon, ended_at: Carbon, video_seconds: int, scorm_seconds: int, lesson_id: ?string, ip_address: ?string, user_agent: ?string}}|array{error: string}
      */
     private function parseRow(array $row, array $map, array $lessonIdsByNormalizedTitle, int $line): array
     {
@@ -162,12 +164,24 @@ final class WatchTimeSessionImportService
             }
         }
 
+        $ip = $this->cell($row, $map['ip'] ?? null);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return ['error' => "Riga {$line}: l'indirizzo IP non è valido."];
+        }
+
+        $userAgent = $this->cell($row, $map['user_agent'] ?? null);
+        if (mb_strlen($userAgent) > 2000) {
+            return ['error' => "Riga {$line}: lo user agent supera i 2000 caratteri."];
+        }
+
         return ['row' => [
             'started_at' => $started,
             'ended_at' => $ended,
             'video_seconds' => $video,
             'scorm_seconds' => $scorm,
             'lesson_id' => $lessonId,
+            'ip_address' => $ip === '' ? null : $ip,
+            'user_agent' => $userAgent === '' ? null : $userAgent,
         ]];
     }
 

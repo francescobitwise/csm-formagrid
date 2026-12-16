@@ -58,6 +58,25 @@ class WatchTimeSessionImportServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_reads_optional_ip_and_user_agent(): void
+    {
+        $path = $this->csv("inizio;fine;minuti_video;minuti_scorm;lezione;ip;user_agent\n"
+            ."28/03/2026 09:00;28/03/2026 10:00;30;0;;192.0.2.10;Mozilla/5.0 Chrome/120.0.0.0\n"
+            ."28/03/2026 11:00;28/03/2026 12:00;15;0;;;;\n"
+            ."28/03/2026 13:00;28/03/2026 14:00;10;0;;non-un-ip;\n");
+
+        $parsed = $this->service->parse($path, []);
+
+        $this->assertCount(2, $parsed['rows']);
+        $this->assertSame('192.0.2.10', $parsed['rows'][0]['ip_address']);
+        $this->assertSame('Mozilla/5.0 Chrome/120.0.0.0', $parsed['rows'][0]['user_agent']);
+        $this->assertNull($parsed['rows'][1]['ip_address']);
+        $this->assertNull($parsed['rows'][1]['user_agent']);
+        $this->assertCount(1, $parsed['errors']);
+        $this->assertStringContainsString('IP', $parsed['errors'][0]);
+    }
+
+    #[Test]
     public function it_rejects_a_header_without_required_columns(): void
     {
         $path = $this->csv("nome;email\nMario;mario@example.test\n");

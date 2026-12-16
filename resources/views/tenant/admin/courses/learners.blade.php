@@ -19,16 +19,10 @@
                 </p>
             </x-slot:subtitle>
             <x-slot:actions>
-                <a href="{{ route('tenant.admin.courses.companies-report', $course) }}"
+                <a href="{{ route('tenant.admin.courses.companies-report', array_filter(['course' => $course, 'from' => $reportFrom, 'to' => $reportTo])) }}"
                    class="btn btn-outline btn-sm inline-flex items-center gap-2">
                     <i class="ph ph-buildings text-base"></i>
                     Report aziende
-                </a>
-                <a href="{{ route('tenant.admin.courses.learners.pdf', $course) }}"
-                   data-no-loader
-                   class="btn btn-outline btn-sm inline-flex items-center gap-2">
-                    <i class="ph ph-file-pdf text-base"></i>
-                    Esporta PDF ore corso
                 </a>
                 @php($v = (string) ($course->status?->value ?? $course->status))
                 <span @class([
@@ -41,6 +35,16 @@
                 </span>
             </x-slot:actions>
         </x-ui.page-header>
+
+        <x-admin.report-period-filter :from="$reportFrom" :to="$reportTo">
+            <button type="submit"
+                    formaction="{{ route('tenant.admin.courses.learners.pdf', $course) }}"
+                    data-no-loader
+                    class="btn btn-outline btn-sm inline-flex items-center gap-2">
+                <i class="ph ph-file-pdf text-base"></i>
+                Esporta PDF ore corso
+            </button>
+        </x-admin.report-period-filter>
 
         <div class="overflow-x-auto border-b border-base-300">
             <table class="table table-zebra w-full">
@@ -61,13 +65,13 @@
                                 <div class="mt-1 text-xs text-base-content/60">{{ $enrollment->user?->email ?? '' }}</div>
                                 <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <a class="link link-primary text-xs"
-                                       href="{{ route('tenant.admin.courses.learners.time', [$course, $enrollment]) }}">
+                                       href="{{ route('tenant.admin.courses.learners.time', array_filter(['course' => $course, 'enrollment' => $enrollment, 'from' => $reportFrom, 'to' => $reportTo])) }}">
                                         Dettaglio tempi &rarr;
                                     </a>
                                     <span class="text-base-content/50">·</span>
                                     <a class="link link-hover text-xs"
                                        data-no-loader
-                                       href="{{ route('tenant.admin.courses.learners.report.pdf', [$course, $enrollment]) }}">
+                                       href="{{ route('tenant.admin.courses.learners.report.pdf', array_filter(['course' => $course, 'enrollment' => $enrollment, 'from' => $reportFrom, 'to' => $reportTo])) }}">
                                         PDF report &rarr;
                                     </a>
                                     @if ($enrollment->user)

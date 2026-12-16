@@ -84,8 +84,9 @@ class CourseController extends Controller
 
         $activeWithinSeconds = 90;
         $activeCutoff = now()->subSeconds($activeWithinSeconds);
+        $period = $this->reportPeriod($request);
 
-        $enrollments = $this->enrollmentReportBaseQuery($course, includeLastActivity: true)
+        $enrollments = $this->enrollmentReportBaseQuery($course, includeLastActivity: true, start: $period['start'], end: $period['end'])
             ->orderByDesc(DB::raw('GREATEST(COALESCE(vagg.last_video_sync_at, 0), COALESCE(sagg.last_scorm_sync_at, 0))'))
             ->paginate(25)
             ->withQueryString();
@@ -96,6 +97,8 @@ class CourseController extends Controller
             'course' => $course,
             'enrollments' => $enrollments,
             'activeWithinSeconds' => $activeWithinSeconds,
+            'reportFrom' => $period['from'],
+            'reportTo' => $period['to'],
         ]);
     }
 
@@ -103,7 +106,8 @@ class CourseController extends Controller
     {
         $this->assertCourseReadable($request, $course);
 
-        $rows = $this->companyAggregatesForCourse($course)->get();
+        $period = $this->reportPeriod($request);
+        $rows = $this->companyAggregatesForCourse($course, $period['start'], $period['end'])->get();
 
         $totalSecondsAll = (int) $rows->sum(fn ($r) => (int) ($r->total_seconds ?? 0));
 
@@ -111,6 +115,9 @@ class CourseController extends Controller
             'course' => $course,
             'rows' => $rows,
             'totalSecondsAll' => $totalSecondsAll,
+            'reportFrom' => $period['from'],
+            'reportTo' => $period['to'],
+            'reportPeriodLabel' => $period['label'],
         ]);
     }
 
@@ -118,7 +125,8 @@ class CourseController extends Controller
     {
         $this->assertCourseReadable($request, $course);
 
-        $rows = $this->companyAggregatesForCourse($course)->get();
+        $period = $this->reportPeriod($request);
+        $rows = $this->companyAggregatesForCourse($course, $period['start'], $period['end'])->get();
 
         $filename = 'report-aziende-'.$course->slug.'.csv';
 
@@ -159,7 +167,8 @@ class CourseController extends Controller
     {
         $this->assertCourseReadable($request, $course);
 
-        $rows = $this->enrollmentReportBaseQuery($course, includeLastActivity: false)
+        $period = $this->reportPeriod($request);
+        $rows = $this->enrollmentReportBaseQuery($course, includeLastActivity: false, start: $period['start'], end: $period['end'])
             ->orderBy('enrollments.created_at')
             ->get();
 
@@ -188,6 +197,7 @@ class CourseController extends Controller
             'footerText' => $footer,
             'logoDataUri' => $logoDataUri,
             'generatedAt' => now(),
+            'reportPeriodLabel' => $period['label'],
         ])->setPaper('a4', 'portrait');
 
         $filename = 'resoconto-ore-corso-'.$course->slug.'.pdf';
@@ -215,24 +225,10 @@ class CourseController extends Controller
 
         $company = $user?->company;
 
-        $sessions = DB::table('watch_time_sessions')
-            ->leftJoin('lessons', 'lessons.id', '=', 'watch_time_sessions.lesson_id')
-            ->where('watch_time_sessions.enrollment_id', $enrollment->id)
-            ->orderByDesc('watch_time_sessions.started_at')
-            ->get([
-                'watch_time_sessions.*',
-                DB::raw('lessons.title as lesson_title'),
-            ]);
-
-        $sessionSummary = [
-            'count' => $sessions->count(),
-            'video_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->video_seconds ?? 0)),
-            'scorm_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->scorm_seconds ?? 0)),
-            'document_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->document_seconds ?? 0)),
-            'total_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->total_seconds ?? 0)),
-        ];
-
-        $platformSessions = $this->platformSessionsFor($user);
+        $period = $this->reportPeriod($request);
+        $sessions = $this->watchSessionsFor((string) $enrollment->id, $period['start'], $period['end']);
+        $sessionSummary = $this->summarizeWatchSessions($sessions);
+        $platformSessions = $this->platformSessionsFor($user, $period['start'], $period['end']);
 
         $platformSummary = [
             'count' => $platformSessions->count(),
@@ -268,6 +264,7 @@ class CourseController extends Controller
             'footerText' => $footer,
             'logoDataUri' => $logoDataUri,
             'generatedAt' => now(),
+            'reportPeriodLabel' => $period['label'],
         ])->setPaper('a4', 'portrait');
 
         $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($user?->email ?? $user?->name ?? 'corsista')) ?: 'corsista';
@@ -286,33 +283,64 @@ class CourseController extends Controller
             abort(404);
         }
 
-        $enrollment->loadMissing(['user:id,name,email,company_id']);
+        $enrollment->loadMissing(['user:id,name,email,company_id,created_at']);
 
-        $sessions = DB::table('watch_time_sessions')
-            ->leftJoin('lessons', 'lessons.id', '=', 'watch_time_sessions.lesson_id')
-            ->where('watch_time_sessions.enrollment_id', $enrollment->id)
-            ->orderByDesc('watch_time_sessions.started_at')
-            ->get([
-                'watch_time_sessions.*',
-                DB::raw('lessons.title as lesson_title'),
-            ]);
-
-        $sessionSummary = [
-            'count' => $sessions->count(),
-            'video_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->video_seconds ?? 0)),
-            'scorm_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->scorm_seconds ?? 0)),
-            'document_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->document_seconds ?? 0)),
-            'total_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->total_seconds ?? 0)),
-        ];
+        $period = $this->reportPeriod($request);
+        $sessions = $this->watchSessionsFor((string) $enrollment->id, $period['start'], $period['end']);
 
         return view('tenant.admin.courses.learner-time', [
             'course' => $course,
             'enrollment' => $enrollment,
             'sessions' => $sessions,
-            'sessionSummary' => $sessionSummary,
-            'platformSessions' => $this->platformSessionsFor($enrollment->user),
+            'sessionSummary' => $this->summarizeWatchSessions($sessions),
+            'platformSessions' => $this->platformSessionsFor($enrollment->user, $period['start'], $period['end']),
             'lessons' => $this->lessonsForCourse($course),
+            'reportFrom' => $period['from'],
+            'reportTo' => $period['to'],
+            'reportPeriodLabel' => $period['label'],
         ]);
+    }
+
+    public function updateEnrollmentDate(Request $request, Course $course, Enrollment $enrollment)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $this->assertTenantAdmin($request);
+
+        $data = $request->validate([
+            'enrolled_at' => ['required', 'date'],
+        ], [
+            'enrolled_at.required' => 'Indica la data di iscrizione.',
+            'enrolled_at.date' => 'La data di iscrizione non è valida.',
+        ]);
+
+        $enrollment->update([
+            'enrolled_at' => $this->sessionInstant($data['enrolled_at']),
+        ]);
+
+        return back()->with('toast', 'Data di iscrizione aggiornata.');
+    }
+
+    public function updatePlatformRegistrationDate(Request $request, Course $course, Enrollment $enrollment)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $this->assertTenantAdmin($request);
+
+        $user = $enrollment->user;
+        if (! $user instanceof User) {
+            abort(404);
+        }
+
+        $data = $request->validate([
+            'registered_at' => ['required', 'date'],
+        ], [
+            'registered_at.required' => 'Indica la data di iscrizione in piattaforma.',
+            'registered_at.date' => 'La data di iscrizione in piattaforma non è valida.',
+        ]);
+
+        $user->created_at = $this->sessionInstant($data['registered_at']);
+        $user->save();
+
+        return back()->with('toast', 'Data di iscrizione in piattaforma aggiornata.');
     }
 
     public function storeLearnerTimeSession(Request $request, Course $course, Enrollment $enrollment, WatchTimeSessionService $sessions, SessionLessonProgressService $lessonProgress)
@@ -330,6 +358,8 @@ class CourseController extends Controller
             max(0, (int) $data['video_minutes']) * 60,
             max(0, (int) $data['scorm_minutes']) * 60,
             $request->user()?->id,
+            $data['ip_address'] ?? null,
+            $data['user_agent'] ?? null,
         );
 
         return $this->redirectAfterSessionChange($enrollment, 'Sessione aggiunta.', [$data['lesson_id'] ?? null], $lessonProgress);
@@ -356,6 +386,8 @@ class CourseController extends Controller
             max(0, (int) $data['video_minutes']) * 60,
             max(0, (int) $data['scorm_minutes']) * 60,
             $request->user()?->id,
+            $data['ip_address'] ?? null,
+            $data['user_agent'] ?? null,
         );
 
         if (! $updated) {
@@ -423,6 +455,8 @@ class CourseController extends Controller
                     $row['video_seconds'],
                     $row['scorm_seconds'],
                     $actorId,
+                    $row['ip_address'] ?? null,
+                    $row['user_agent'] ?? null,
                 );
             }
         });
@@ -492,9 +526,9 @@ class CourseController extends Controller
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['inizio', 'fine', 'minuti_video', 'minuti_scorm', 'lezione'], ';');
-            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '90', '0', ''], ';');
-            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '0', '60', 'Introduzione'], ';');
+            fputcsv($out, ['inizio', 'fine', 'minuti_video', 'minuti_scorm', 'lezione', 'ip', 'user_agent'], ';');
+            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '90', '0', '', '192.0.2.10', ''], ';');
+            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '0', '60', 'Introduzione', '', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'], ';');
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -504,16 +538,120 @@ class CourseController extends Controller
     /**
      * @return Collection<int, object>
      */
-    private function platformSessionsFor(?User $user)
+    /**
+     * @return array{from: ?string, to: ?string, start: ?Carbon, end: ?Carbon, label: ?string}
+     */
+    private function reportPeriod(Request $request): array
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
+
+        $from = isset($data['from']) && $data['from'] !== '' ? (string) $data['from'] : null;
+        $to = isset($data['to']) && $data['to'] !== '' ? (string) $data['to'] : null;
+
+        $start = $from !== null ? $this->romeDay($from)->utc() : null;
+        $end = $to !== null ? $this->romeDay($to)->addDay()->utc() : null;
+
+        if ($start !== null && $end !== null && $start->greaterThanOrEqualTo($end)) {
+            throw ValidationException::withMessages([
+                'to' => 'La data finale è precedente a quella iniziale.',
+            ]);
+        }
+
+        $label = null;
+        if ($from !== null || $to !== null) {
+            $fmt = fn (string $day): string => $this->romeDay($day)->format('d/m/Y');
+            $label = match (true) {
+                $from !== null && $to !== null => $fmt($from).' – '.$fmt($to),
+                $from !== null => 'dal '.$fmt($from),
+                default => 'fino al '.$fmt((string) $to),
+            };
+        }
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'start' => $start,
+            'end' => $end,
+            'label' => $label,
+        ];
+    }
+
+    private function romeDay(string $day): Carbon
+    {
+        try {
+            $parsed = Carbon::createFromFormat('!Y-m-d', $day, 'Europe/Rome');
+        } catch (\Throwable) {
+            $parsed = false;
+        }
+
+        if (! $parsed instanceof Carbon) {
+            throw ValidationException::withMessages([
+                'from' => 'Data non valida.',
+            ]);
+        }
+
+        return $parsed->startOfDay();
+    }
+
+    /**
+     * @param  Builder|\Illuminate\Database\Query\Builder  $query
+     */
+    private function constrainStartedAt($query, string $column, ?Carbon $start, ?Carbon $end): void
+    {
+        if ($start !== null) {
+            $query->where($column, '>=', $start);
+        }
+        if ($end !== null) {
+            $query->where($column, '<', $end);
+        }
+    }
+
+    private function watchSessionsFor(string $enrollmentId, ?Carbon $start, ?Carbon $end): Collection
+    {
+        $query = DB::table('watch_time_sessions')
+            ->leftJoin('lessons', 'lessons.id', '=', 'watch_time_sessions.lesson_id')
+            ->where('watch_time_sessions.enrollment_id', $enrollmentId)
+            ->orderByDesc('watch_time_sessions.started_at');
+
+        $this->constrainStartedAt($query, 'watch_time_sessions.started_at', $start, $end);
+
+        return $query->get([
+            'watch_time_sessions.*',
+            DB::raw('lessons.title as lesson_title'),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, object>  $sessions
+     * @return array{count: int, video_seconds: int, scorm_seconds: int, document_seconds: int, total_seconds: int}
+     */
+    private function summarizeWatchSessions(Collection $sessions): array
+    {
+        return [
+            'count' => $sessions->count(),
+            'video_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->video_seconds ?? 0)),
+            'scorm_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->scorm_seconds ?? 0)),
+            'document_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->document_seconds ?? 0)),
+            'total_seconds' => (int) $sessions->sum(fn ($r) => (int) ($r->total_seconds ?? 0)),
+        ];
+    }
+
+    private function platformSessionsFor(?User $user, ?Carbon $start = null, ?Carbon $end = null): Collection
     {
         if ($user === null) {
             return collect();
         }
 
-        return DB::table('platform_sessions')
+        $query = DB::table('platform_sessions')
             ->where('user_id', $user->id)
-            ->orderByDesc('started_at')
-            ->get();
+            ->orderByDesc('started_at');
+
+        $this->constrainStartedAt($query, 'started_at', $start, $end);
+
+        return $query->get();
     }
 
     private function abortUnlessEnrollmentOnCourse(Course $course, Enrollment $enrollment): void
@@ -550,7 +688,7 @@ class CourseController extends Controller
     }
 
     /**
-     * @return array{started_at: string, ended_at: string, video_minutes: int, scorm_minutes: int, lesson_id: ?string}
+     * @return array{started_at: string, ended_at: string, video_minutes: int, scorm_minutes: int, lesson_id: ?string, ip_address: ?string, user_agent: ?string}
      */
     private function validateSessionTimes(Request $request, Course $course): array
     {
@@ -559,6 +697,8 @@ class CourseController extends Controller
             'ended_at' => ['required', 'date', 'after_or_equal:started_at'],
             'video_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
             'scorm_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'ip_address' => ['nullable', 'ip', 'max:45'],
+            'user_agent' => ['nullable', 'string', 'max:2000'],
             'lesson_id' => ['nullable', 'uuid', Rule::exists('lessons', 'id')->where(function ($query) use ($course) {
                 $query->whereIn('module_id', function ($sub) use ($course) {
                     $sub->select('module_id')->from('course_module')->where('course_id', $course->id);
@@ -578,6 +718,8 @@ class CourseController extends Controller
             'scorm_minutes.min' => 'I minuti SCORM non possono essere negativi.',
             'lesson_id.exists' => 'La lezione non appartiene a questo corso.',
             'lesson_id.uuid' => 'La lezione non è valida.',
+            'ip_address.ip' => 'L\'indirizzo IP non è valido.',
+            'user_agent.max' => 'Lo user agent supera i 2000 caratteri.',
         ]);
     }
 
@@ -596,6 +738,17 @@ class CourseController extends Controller
     /**
      * Query iscrizioni con secondi visti da sessioni; opzionalmente join su ultimo sync video/SCORM (lista corsisti).
      */
+    private function assertTenantAdmin(Request $request): void
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user instanceof User && $user->tenantRoleValue() === UserRole::Admin->value,
+            403,
+            'Solo l\'amministratore può modificare questa data.',
+        );
+    }
+
     private function assertCourseReadable(Request $request, Course $course): void
     {
         /** @var User|null $user */
@@ -606,9 +759,9 @@ class CourseController extends Controller
         }
     }
 
-    private function enrollmentReportBaseQuery(Course $course, bool $includeLastActivity): Builder
+    private function enrollmentReportBaseQuery(Course $course, bool $includeLastActivity, ?Carbon $start = null, ?Carbon $end = null): Builder
     {
-        $sessionAgg = $this->courseSessionTotalsAggregate($course);
+        $sessionAgg = $this->courseSessionTotalsAggregate($course, $start, $end);
 
         $q = Enrollment::query()
             ->where('course_id', $course->id)
@@ -653,19 +806,23 @@ class CourseController extends Controller
         return $query->whereHas('user', fn (Builder $user) => $user->where('company_id', $viewer->company_id));
     }
 
-    private function courseSessionTotalsAggregate(Course $course)
+    private function courseSessionTotalsAggregate(Course $course, ?Carbon $start = null, ?Carbon $end = null)
     {
-        return DB::table('watch_time_sessions')
-            ->where('course_id', $course->id)
+        $query = DB::table('watch_time_sessions')
+            ->where('course_id', $course->id);
+
+        $this->constrainStartedAt($query, 'started_at', $start, $end);
+
+        return $query
             ->selectRaw('enrollment_id')
             ->selectRaw('SUM(total_seconds) as session_total_seconds')
             ->selectRaw('SUM(video_seconds) as session_video_seconds')
             ->groupBy('enrollment_id');
     }
 
-    private function companyAggregatesForCourse(Course $course)
+    private function companyAggregatesForCourse(Course $course, ?Carbon $start = null, ?Carbon $end = null)
     {
-        $sessionAgg = $this->courseSessionTotalsAggregate($course);
+        $sessionAgg = $this->courseSessionTotalsAggregate($course, $start, $end);
 
         $query = Enrollment::query()
             ->where('enrollments.course_id', $course->id)

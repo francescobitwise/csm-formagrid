@@ -64,6 +64,9 @@
                 <div><strong>Codice azione:</strong> {{ $course->action_code }}</div>
             @endif
             <div><strong>Generato il:</strong> {{ $generatedAt->timezone('Europe/Rome')->format('d/m/Y H:i') }}</div>
+            @if (! empty($reportPeriodLabel))
+                <div><strong>Periodo:</strong> {{ $reportPeriodLabel }}</div>
+            @endif
         </div>
 
         @if (trim($headerText) !== '')
@@ -112,6 +115,7 @@
         <div class="card">
             <div class="kpi">Piattaforma</div>
             <div class="muted" style="margin-top: 6px;">
+                <div><strong>Iscritto in piattaforma il:</strong> {{ $user?->created_at?->timezone('Europe/Rome')->format('d/m/Y, H:i') ?? '—' }}</div>
                 <div><strong>Ultimo login:</strong> {{ $user?->last_login_at?->timezone('Europe/Rome')->format('d/m/Y, H:i') ?? '—' }}</div>
                 <div><strong>Accessi totali:</strong> {{ (int) ($user?->login_count ?? 0) }}</div>
                 <div><strong>Durata permanenza:</strong> {{ $fmt((int) ($platformSummary['total_seconds'] ?? 0)) }}</div>

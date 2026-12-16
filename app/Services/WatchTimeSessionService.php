@@ -156,9 +156,12 @@ class WatchTimeSessionService
         int $videoSeconds,
         int $scormSeconds,
         ?string $actorUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): string {
         $id = (string) Str::uuid();
         $now = now();
+        $userAgent = trim((string) $userAgent);
 
         DB::table('watch_time_sessions')->insert([
             'id' => $id,
@@ -171,8 +174,8 @@ class WatchTimeSessionService
             'video_seconds' => max(0, $videoSeconds),
             'scorm_seconds' => max(0, $scormSeconds),
             'total_seconds' => max(0, $videoSeconds) + max(0, $scormSeconds),
-            'ip_address' => null,
-            'user_agent' => 'manual',
+            'ip_address' => $this->blankToNull($ipAddress),
+            'user_agent' => $userAgent === '' ? 'manual' : mb_substr($userAgent, 0, 2000),
             'created_by_user_id' => $actorUserId,
             'updated_by_user_id' => $actorUserId,
             'created_at' => $now,
@@ -192,6 +195,8 @@ class WatchTimeSessionService
         int $videoSeconds,
         int $scormSeconds,
         ?string $actorUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): bool {
         $current = DB::table('watch_time_sessions')
             ->where('id', $sessionId)
@@ -206,6 +211,12 @@ class WatchTimeSessionService
         $videoSeconds = $this->keepUnchangedRemainder(max(0, $videoSeconds), (int) $current->video_seconds);
         $scormSeconds = $this->keepUnchangedRemainder(max(0, $scormSeconds), (int) $current->scorm_seconds);
         $documentSeconds = (int) ($current->document_seconds ?? 0);
+        $userAgent = trim((string) $userAgent);
+        if ($userAgent === '') {
+            $userAgent = ($current->user_agent ?? null) === 'manual' ? 'manual' : null;
+        } else {
+            $userAgent = mb_substr($userAgent, 0, 2000);
+        }
 
         DB::table('watch_time_sessions')
             ->where('id', $sessionId)
@@ -218,11 +229,20 @@ class WatchTimeSessionService
                 'video_seconds' => $videoSeconds,
                 'scorm_seconds' => $scormSeconds,
                 'total_seconds' => $videoSeconds + $scormSeconds + $documentSeconds,
+                'ip_address' => $this->blankToNull($ipAddress),
+                'user_agent' => $userAgent,
                 'updated_by_user_id' => $actorUserId,
                 'updated_at' => now(),
             ]);
 
         return true;
+    }
+
+    private function blankToNull(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 
     private function keepUnchangedRemainder(int $submittedSeconds, int $previousSeconds): int

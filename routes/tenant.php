@@ -217,6 +217,10 @@ Route::middleware([
             Route::delete('courses/{course}/modules/{module}', [CourseBuilderController::class, 'destroyModule'])->name('tenant.admin.courses.modules.destroy');
             Route::post('courses/{course}/modules/{module}/move/{direction}', [CourseBuilderController::class, 'moveModule'])->name('tenant.admin.courses.modules.move');
 
+            Route::put('courses/{course}/learners/{enrollment}/enrolled-at', [CourseController::class, 'updateEnrollmentDate'])
+                ->name('tenant.admin.courses.learners.enrolled-at.update');
+            Route::put('courses/{course}/learners/{enrollment}/registered-at', [CourseController::class, 'updatePlatformRegistrationDate'])
+                ->name('tenant.admin.courses.learners.registered-at.update');
             Route::post('courses/{course}/learners/{enrollment}/time/sessions', [CourseController::class, 'storeLearnerTimeSession'])
                 ->name('tenant.admin.courses.learners.time.sessions.store');
             Route::put('courses/{course}/learners/{enrollment}/time/sessions/{session}', [CourseController::class, 'updateLearnerTimeSession'])

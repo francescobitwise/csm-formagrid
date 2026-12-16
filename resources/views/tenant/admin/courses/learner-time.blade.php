@@ -26,13 +26,16 @@
     };
     $creating = old('_form') === 'create';
     $reopenId = old('_form') === 'update' ? (string) old('_session_id') : '';
+    $canEditEnrollment = auth()->user()?->tenantRoleValue() === \App\Enums\UserRole::Admin->value;
+    $enrolledValue = old('enrolled_at', $enrollment->enrolled_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
+    $registeredValue = old('registered_at', $enrollment->user?->created_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
 @endphp
 
 <x-layouts.tenant :title="$course->title.' — Dettaglio tempi'">
     <x-ui.page>
         <x-ui.page-header title="Dettaglio tempi">
             <x-slot:breadcrumb>
-                <a href="{{ route('tenant.admin.courses.learners', $course) }}" class="link link-hover">Corsisti</a>
+                <a href="{{ route('tenant.admin.courses.learners', array_filter(['course' => $course, 'from' => $reportFrom, 'to' => $reportTo])) }}" class="link link-hover">Corsisti</a>
                 <span aria-hidden="true">/</span>
                 <span class="text-base-content/80">Dettaglio tempi</span>
             </x-slot:breadcrumb>
@@ -50,14 +53,60 @@
                 @if ($enrollment->user)
                     <x-admin.impersonate-learner :user="$enrollment->user" />
                 @endif
-                <a href="{{ route('tenant.admin.courses.learners.report.pdf', [$course, $enrollment]) }}"
-                   data-no-loader
-                   class="btn btn-outline btn-sm inline-flex items-center gap-2">
-                    <i class="ph ph-file-pdf text-base"></i>
-                    PDF report
-                </a>
             </x-slot:actions>
         </x-ui.page-header>
+
+        <div class="flex flex-col gap-4 border-b border-base-300 px-4 py-4 lg:px-6">
+            @if ($canEditEnrollment)
+                <form method="post" action="{{ route('tenant.admin.courses.learners.enrolled-at.update', [$course, $enrollment]) }}" class="flex flex-wrap items-end gap-2">
+                    @csrf
+                    @method('PUT')
+                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                        Iscritto al corso il
+                        <input type="datetime-local" name="enrolled_at" value="{{ $enrolledValue }}" required class="input input-bordered input-sm">
+                    </label>
+                    <button type="submit" class="btn btn-outline btn-sm">Salva data corso</button>
+                    <span class="text-xs text-base-content/60">Ora italiana. Compare nel PDF come data di iscrizione al corso.</span>
+                </form>
+                @error('enrolled_at')
+                    <p class="text-xs text-error">{{ $message }}</p>
+                @enderror
+                @if ($enrollment->user)
+                    <form method="post" action="{{ route('tenant.admin.courses.learners.registered-at.update', [$course, $enrollment]) }}" class="flex flex-wrap items-end gap-2">
+                        @csrf
+                        @method('PUT')
+                        <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                            Iscritto in piattaforma il
+                            <input type="datetime-local" name="registered_at" value="{{ $registeredValue }}" required class="input input-bordered input-sm">
+                        </label>
+                        <button type="submit" class="btn btn-outline btn-sm">Salva data piattaforma</button>
+                        <span class="text-xs text-base-content/60">Ora italiana. È la data di creazione dell’account e compare nel PDF.</span>
+                    </form>
+                    @error('registered_at')
+                        <p class="text-xs text-error">{{ $message }}</p>
+                    @enderror
+                @endif
+            @else
+                <p class="text-sm text-base-content/70">
+                    Iscritto al corso il
+                    <strong class="text-base-content">{{ $enrollment->enrolled_at?->timezone('Europe/Rome')->format('d/m/Y H:i') ?? '—' }}</strong>
+                </p>
+                <p class="text-sm text-base-content/70">
+                    Iscritto in piattaforma il
+                    <strong class="text-base-content">{{ $enrollment->user?->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') ?? '—' }}</strong>
+                </p>
+            @endif
+        </div>
+
+        <x-admin.report-period-filter :from="$reportFrom" :to="$reportTo">
+            <button type="submit"
+                    formaction="{{ route('tenant.admin.courses.learners.report.pdf', [$course, $enrollment]) }}"
+                    data-no-loader
+                    class="btn btn-outline btn-sm inline-flex items-center gap-2">
+                <i class="ph ph-file-pdf text-base"></i>
+                PDF report
+            </button>
+        </x-admin.report-period-filter>
 
         <div class="grid gap-3 border-b border-base-300 px-4 py-5 sm:grid-cols-2 lg:grid-cols-5 lg:px-6">
             <x-ui.stat title="Sessioni" :value="(int) ($sessionSummary['count'] ?? 0)" />
@@ -87,6 +136,8 @@
                             'videoMinutes' => $creating ? old('video_minutes', 0) : 0,
                             'scormMinutes' => $creating ? old('scorm_minutes', 0) : 0,
                             'lessonId' => $creating ? old('lesson_id') : '',
+                            'ipAddress' => $creating ? old('ip_address') : '',
+                            'userAgent' => $creating ? old('user_agent') : '',
                         ])
                         <button type="submit" class="btn btn-primary btn-sm">Aggiungi sessione</button>
                     </form>
@@ -98,7 +149,9 @@
                         Prima riga di intestazione. Separatore virgola o punto e virgola.
                         Colonne: <span class="font-mono">inizio</span>, <span class="font-mono">fine</span>,
                         <span class="font-mono">minuti_video</span> e/o <span class="font-mono">minuti_scorm</span>,
-                        <span class="font-mono">lezione</span> (facoltativa, titolo esatto).
+                        <span class="font-mono">lezione</span> (facoltativa, titolo esatto),
+                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
+                        Senza user agent la sessione resta «Manuale».
                         Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
                         Con la lezione indicata, il tempo che ne copre la durata aggiorna anche la percentuale del corso.
                     </p>
@@ -160,6 +213,8 @@
                             $total = (int) ($s->total_seconds ?? 0);
                             $chapter = (string) ($s->lesson_title ?? '');
                             $editing = $reopenId === (string) $s->id;
+                            $storedAgent = trim((string) ($s->user_agent ?? ''));
+                            $agentValue = $storedAgent === 'manual' ? '' : $storedAgent;
                         @endphp
                         <tr>
                             <td>
@@ -207,6 +262,8 @@
                                                     'videoMinutes' => $editing ? old('video_minutes') : (int) floor($video / 60),
                                                     'scormMinutes' => $editing ? old('scorm_minutes') : (int) floor($scorm / 60),
                                                     'lessonId' => $editing ? old('lesson_id') : ($s->lesson_id ?? ''),
+                                                    'ipAddress' => $editing ? old('ip_address') : ($s->ip_address ?? ''),
+                                                    'userAgent' => $editing ? old('user_agent') : $agentValue,
                                                 ])
                                                 <div class="modal-action mt-2">
                                                     <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
@@ -243,7 +300,7 @@
 
         <div class="border-b border-base-300 px-4 py-4 lg:px-6">
             <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
-            <p class="mt-1 text-xs text-base-content/60">Tutti gli ingressi e le uscite, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.</p>
+            <p class="mt-1 text-xs text-base-content/60">Tutti gli ingressi e le uscite, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
         </div>
 
         <div class="overflow-x-auto">

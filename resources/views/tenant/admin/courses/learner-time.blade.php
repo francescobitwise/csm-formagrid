@@ -298,41 +298,52 @@
             </table>
         </div>
 
+        @php
+            $platformTotalSeconds = (int) $platformSessions->sum(fn ($access) => (int) ($access->total_seconds ?? 0));
+        @endphp
         <div class="border-b border-base-300 px-4 py-4 lg:px-6">
             <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
-            <p class="mt-1 text-xs text-base-content/60">Tutti gli ingressi e le uscite, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
+            <p class="mt-2 text-sm text-base-content/80">
+                Totale accesso in piattaforma
+                <strong class="text-base-content">{{ $fmt($platformTotalSeconds) }}</strong>
+                <span class="text-base-content/60">· {{ $platformSessions->count() }} {{ $platformSessions->count() === 1 ? 'accesso' : 'accessi' }}</span>
+            </p>
+            <p class="mt-1 text-xs text-base-content/60">Somma delle permanenze, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="table table-zebra w-full min-w-[640px]">
-                <thead>
-                    <tr>
-                        <th class="whitespace-nowrap">Ingresso</th>
-                        <th class="whitespace-nowrap">Uscita</th>
-                        <th class="whitespace-nowrap text-right">Permanenza</th>
-                        <th class="whitespace-nowrap">IP</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($platformSessions as $access)
-                        @php
-                            $accessStart = \Illuminate\Support\Carbon::parse($access->started_at)->timezone('Europe/Rome');
-                            $accessEnd = \Illuminate\Support\Carbon::parse($access->ended_at)->timezone('Europe/Rome');
-                        @endphp
-                        <tr>
-                            <td class="text-sm whitespace-nowrap">{{ $accessStart->format('d/m/Y H:i') }}</td>
-                            <td class="text-sm whitespace-nowrap">{{ $accessEnd->format('d/m/Y H:i') }}</td>
-                            <td class="text-right text-sm tabular-nums">{{ $fmt((int) ($access->total_seconds ?? 0)) }}</td>
-                            <td class="text-sm font-mono">{{ $access->ip_address ?? '—' }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td class="py-8 text-center text-sm text-base-content/70" colspan="4">Nessun accesso registrato.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+        @if ($platformSessions->isEmpty())
+            <div class="px-4 py-8 text-center text-sm text-base-content/70 lg:px-6">Nessun accesso registrato.</div>
+        @else
+            <details class="border-b border-base-300">
+                <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-base-content/80 lg:px-6">Dettaglio accessi</summary>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra w-full min-w-[640px]">
+                        <thead>
+                            <tr>
+                                <th class="whitespace-nowrap">Ingresso</th>
+                                <th class="whitespace-nowrap">Uscita</th>
+                                <th class="whitespace-nowrap text-right">Permanenza</th>
+                                <th class="whitespace-nowrap">IP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($platformSessions as $access)
+                                @php
+                                    $accessStart = \Illuminate\Support\Carbon::parse($access->started_at)->timezone('Europe/Rome');
+                                    $accessEnd = \Illuminate\Support\Carbon::parse($access->ended_at)->timezone('Europe/Rome');
+                                @endphp
+                                <tr>
+                                    <td class="text-sm whitespace-nowrap">{{ $accessStart->format('d/m/Y H:i') }}</td>
+                                    <td class="text-sm whitespace-nowrap">{{ $accessEnd->format('d/m/Y H:i') }}</td>
+                                    <td class="text-right text-sm tabular-nums">{{ $fmt((int) ($access->total_seconds ?? 0)) }}</td>
+                                    <td class="text-sm font-mono">{{ $access->ip_address ?? '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        @endif
 
         @if ($errors->any() && $reopenId !== '' && $sessions->contains(fn ($s) => (string) $s->id === $reopenId))
             <script>

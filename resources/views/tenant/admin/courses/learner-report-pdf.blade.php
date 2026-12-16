@@ -118,7 +118,7 @@
                 <div><strong>Iscritto in piattaforma il:</strong> {{ $user?->created_at?->timezone('Europe/Rome')->format('d/m/Y, H:i') ?? '—' }}</div>
                 <div><strong>Ultimo login:</strong> {{ $user?->last_login_at?->timezone('Europe/Rome')->format('d/m/Y, H:i') ?? '—' }}</div>
                 <div><strong>Accessi totali:</strong> {{ (int) ($user?->login_count ?? 0) }}</div>
-                <div><strong>Durata permanenza:</strong> {{ $fmt((int) ($platformSummary['total_seconds'] ?? 0)) }}</div>
+                <div><strong>Totale accesso in piattaforma:</strong> {{ $fmt((int) ($platformSummary['total_seconds'] ?? 0)) }}</div>
                 <div><strong>Durata media permanenza:</strong> {{ $fmt((int) ($platformSummary['avg_seconds'] ?? 0)) }}</div>
             </div>
         </div>

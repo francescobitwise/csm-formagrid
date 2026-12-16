@@ -420,9 +420,10 @@ class CourseController extends Controller
         return $this->redirectAfterSessionChange($enrollment, 'Sessione eliminata.', [$lessonId], $lessonProgress);
     }
 
-    public function destroyAllLearnerTimeSessions(Course $course, Enrollment $enrollment, WatchTimeSessionService $sessions, SessionLessonProgressService $lessonProgress)
+    public function destroyAllLearnerTimeSessions(Request $request, Course $course, Enrollment $enrollment, WatchTimeSessionService $sessions, SessionLessonProgressService $lessonProgress)
     {
         $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $this->assertTenantAdmin($request, 'Solo l\'amministratore può eliminare tutte le sessioni.');
 
         $lessonIds = DB::table('watch_time_sessions')
             ->where('enrollment_id', $enrollment->id)
@@ -762,14 +763,14 @@ class CourseController extends Controller
     /**
      * Query iscrizioni con secondi visti da sessioni; opzionalmente join su ultimo sync video/SCORM (lista corsisti).
      */
-    private function assertTenantAdmin(Request $request): void
+    private function assertTenantAdmin(Request $request, string $message = 'Solo l\'amministratore può modificare questa data.'): void
     {
         $user = $request->user();
 
         abort_unless(
             $user instanceof User && $user->tenantRoleValue() === UserRole::Admin->value,
             403,
-            'Solo l\'amministratore può modificare questa data.',
+            $message,
         );
     }
 

@@ -12,6 +12,7 @@ use App\Models\Tenant\Enrollment;
 use App\Models\Tenant\Lesson;
 use App\Models\Tenant\User;
 use App\Services\CourseAutoEnrollmentService;
+use App\Services\PlatformSessionService;
 use App\Services\SessionLessonProgressService;
 use App\Services\WatchTimeSessionImportService;
 use App\Services\WatchTimeSessionService;
@@ -520,6 +521,57 @@ class CourseController extends Controller
             ->with('import_errors', $parsed['errors']);
     }
 
+    public function storeLearnerPlatformSession(Request $request, Course $course, Enrollment $enrollment, PlatformSessionService $sessions)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $userId = $this->enrollmentUserId($enrollment);
+        $data = $this->validatePlatformSessionTimes($request);
+
+        $sessions->createManual(
+            $userId,
+            $this->sessionInstant($data['started_at']),
+            $this->sessionInstant($data['ended_at']),
+            $this->platformSeconds($data),
+            $data['ip_address'] ?? null,
+        );
+
+        return back()->with('toast', 'Accesso in piattaforma aggiunto.');
+    }
+
+    public function updateLearnerPlatformSession(Request $request, Course $course, Enrollment $enrollment, string $session, PlatformSessionService $sessions)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $userId = $this->enrollmentUserId($enrollment);
+        $data = $this->validatePlatformSessionTimes($request);
+
+        $updated = $sessions->updateManual(
+            $session,
+            $userId,
+            $this->sessionInstant($data['started_at']),
+            $this->sessionInstant($data['ended_at']),
+            $this->platformSeconds($data),
+            $data['ip_address'] ?? null,
+        );
+
+        if (! $updated) {
+            abort(404);
+        }
+
+        return back()->with('toast', 'Accesso in piattaforma aggiornato.');
+    }
+
+    public function destroyLearnerPlatformSession(Request $request, Course $course, Enrollment $enrollment, string $session, PlatformSessionService $sessions)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $userId = $this->enrollmentUserId($enrollment);
+
+        if (! $sessions->deleteManual($session, $userId)) {
+            abort(404);
+        }
+
+        return back()->with('toast', 'Accesso in piattaforma eliminato.');
+    }
+
     /**
      * @param  list<string|null>  $lessonIds
      */
@@ -746,6 +798,50 @@ class CourseController extends Controller
             'ip_address.ip' => 'L\'indirizzo IP non è valido.',
             'user_agent.max' => 'Lo user agent supera i 2000 caratteri.',
         ]);
+    }
+
+    /**
+     * @return array{started_at: string, ended_at: string, permanence_minutes: int, permanence_seconds: int, ip_address: ?string}
+     */
+    private function validatePlatformSessionTimes(Request $request): array
+    {
+        return $request->validate([
+            'started_at' => ['required', 'date'],
+            'ended_at' => ['required', 'date', 'after_or_equal:started_at'],
+            'permanence_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'permanence_seconds' => ['required', 'integer', 'min:0', 'max:59'],
+            'ip_address' => ['nullable', 'ip', 'max:45'],
+        ], [
+            'started_at.required' => 'Indica l\'ingresso.',
+            'started_at.date' => 'L\'ingresso non è una data valida.',
+            'ended_at.required' => 'Indica l\'uscita.',
+            'ended_at.date' => 'L\'uscita non è una data valida.',
+            'ended_at.after_or_equal' => 'L\'uscita deve essere uguale o successiva all\'ingresso.',
+            'permanence_minutes.required' => 'Indica i minuti di permanenza.',
+            'permanence_minutes.integer' => 'I minuti di permanenza devono essere un numero intero.',
+            'permanence_minutes.min' => 'I minuti di permanenza non possono essere negativi.',
+            'permanence_seconds.required' => 'Indica i secondi di permanenza.',
+            'permanence_seconds.integer' => 'I secondi di permanenza devono essere un numero intero.',
+            'permanence_seconds.min' => 'I secondi di permanenza non possono essere negativi.',
+            'permanence_seconds.max' => 'I secondi di permanenza devono essere tra 0 e 59.',
+            'ip_address.ip' => 'L\'indirizzo IP non è valido.',
+        ]);
+    }
+
+    /**
+     * @param  array{permanence_minutes: int, permanence_seconds: int}  $data
+     */
+    private function platformSeconds(array $data): int
+    {
+        return max(0, (int) $data['permanence_minutes']) * 60 + max(0, (int) $data['permanence_seconds']);
+    }
+
+    private function enrollmentUserId(Enrollment $enrollment): string
+    {
+        $userId = (string) ($enrollment->user_id ?? '');
+        abort_if($userId === '', 404);
+
+        return $userId;
     }
 
     private function lessonsForCourse(Course $course)

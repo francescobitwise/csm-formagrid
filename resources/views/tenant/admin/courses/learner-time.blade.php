@@ -26,6 +26,22 @@
     };
     $creating = old('_form') === 'create';
     $reopenId = old('_form') === 'update' ? (string) old('_session_id') : '';
+    $creatingPlatform = old('_form') === 'platform_create';
+    $reopenPlatformId = old('_form') === 'platform_update' ? (string) old('_platform_session_id') : '';
+    $fmtPlatform = function (int $sec): string {
+        $sec = max(0, $sec);
+        $h = intdiv($sec, 3600);
+        $m = intdiv($sec % 3600, 60);
+        $s = $sec % 60;
+        if ($h > 0) {
+            return $h.'h '.$m.'m '.$s.'s';
+        }
+        if ($m > 0) {
+            return $m.'m '.$s.'s';
+        }
+
+        return $s.'s';
+    };
     $canEditEnrollment = auth()->user()?->tenantRoleValue() === \App\Enums\UserRole::Admin->value;
     $enrolledValue = old('enrolled_at', $enrollment->enrolled_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
     $registeredValue = old('registered_at', $enrollment->user?->created_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
@@ -317,49 +333,121 @@
             <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
             <p class="mt-2 text-sm text-base-content/80">
                 Totale accesso in piattaforma
-                <strong class="text-base-content">{{ $fmt($platformTotalSeconds) }}</strong>
+                <strong class="text-base-content">{{ $fmtPlatform($platformTotalSeconds) }}</strong>
                 <span class="text-base-content/60">· {{ $platformSessions->count() }} {{ $platformSessions->count() === 1 ? 'accesso' : 'accessi' }}</span>
             </p>
-            <p class="mt-1 text-xs text-base-content/60">Somma delle permanenze, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
+            <p class="mt-1 text-xs text-base-content/60">Somma delle permanenze, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta. Gli accessi sono dell’utente e valgono per tutti i suoi corsi.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
         </div>
+
+        @tenantcan('content.courses.manage')
+            <div class="border-b border-base-300 px-4 py-5 lg:px-6">
+                <h2 class="text-sm font-semibold">Nuovo accesso in piattaforma</h2>
+                <p class="mt-1 text-xs leading-relaxed text-base-content/60">Inserisci ingresso, uscita e permanenza in ora italiana. La permanenza può essere più corta dell’intervallo tra ingresso e uscita.</p>
+                <form class="mt-4 max-w-lg space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.store', [$course, $enrollment]) }}">
+                    @csrf
+                    <input type="hidden" name="_form" value="platform_create">
+                    @include('tenant.admin.courses.partials.platform-session-form-fields', [
+                        'prefix' => 'platform_new',
+                        'started' => $creatingPlatform ? old('started_at') : '',
+                        'ended' => $creatingPlatform ? old('ended_at') : '',
+                        'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
+                        'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
+                        'ipAddress' => $creatingPlatform ? old('ip_address') : '',
+                    ])
+                    <button type="submit" class="btn btn-primary btn-sm">Aggiungi accesso</button>
+                </form>
+            </div>
+        @endtenantcan
 
         @if ($platformSessions->isEmpty())
             <div class="px-4 py-8 text-center text-sm text-base-content/70 lg:px-6">Nessun accesso registrato.</div>
         @else
-            <details class="border-b border-base-300">
-                <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-base-content/80 lg:px-6">Dettaglio accessi</summary>
-                <div class="overflow-x-auto">
-                    <table class="table table-zebra w-full min-w-[640px]">
-                        <thead>
+            <div class="overflow-x-auto border-b border-base-300">
+                <table class="table table-zebra w-full min-w-[640px]">
+                    <thead>
+                        <tr>
+                            <th class="whitespace-nowrap">Ingresso</th>
+                            <th class="whitespace-nowrap">Uscita</th>
+                            <th class="whitespace-nowrap text-right">Permanenza</th>
+                            <th class="whitespace-nowrap">IP</th>
+                            @tenantcan('content.courses.manage')
+                                <th class="whitespace-nowrap text-right">Azioni</th>
+                            @endtenantcan
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($platformSessions as $access)
+                            @php
+                                $accessStart = \Illuminate\Support\Carbon::parse($access->started_at)->timezone('Europe/Rome');
+                                $accessEnd = \Illuminate\Support\Carbon::parse($access->ended_at)->timezone('Europe/Rome');
+                                $accessSeconds = (int) ($access->total_seconds ?? 0);
+                                $editingPlatform = $reopenPlatformId === (string) $access->id;
+                            @endphp
                             <tr>
-                                <th class="whitespace-nowrap">Ingresso</th>
-                                <th class="whitespace-nowrap">Uscita</th>
-                                <th class="whitespace-nowrap text-right">Permanenza</th>
-                                <th class="whitespace-nowrap">IP</th>
+                                <td class="text-sm whitespace-nowrap">{{ $accessStart->format('d/m/Y H:i:s') }}</td>
+                                <td class="text-sm whitespace-nowrap">{{ $accessEnd->format('d/m/Y H:i:s') }}</td>
+                                <td class="text-right text-sm tabular-nums">{{ $fmtPlatform($accessSeconds) }}</td>
+                                <td class="text-sm font-mono">{{ $access->ip_address ?? '—' }}</td>
+                                @tenantcan('content.courses.manage')
+                                    <td class="text-right">
+                                        <div class="flex items-center justify-end gap-2">
+                                            <button type="button"
+                                                    class="btn btn-ghost btn-xs"
+                                                    onclick="document.getElementById('edit-platform-session-{{ $access->id }}').showModal()">
+                                                Modifica
+                                            </button>
+                                            <form method="post"
+                                                  action="{{ route('tenant.admin.courses.learners.time.platform-sessions.destroy', [$course, $enrollment, $access->id]) }}"
+                                                  onsubmit="return confirm('Eliminare questo accesso in piattaforma?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-ghost btn-xs text-error">Elimina</button>
+                                            </form>
+                                        </div>
+                                        <dialog id="edit-platform-session-{{ $access->id }}" class="modal text-left">
+                                            <div class="modal-box max-w-lg">
+                                                <h3 class="text-base font-semibold">Modifica accesso in piattaforma</h3>
+                                                <p class="mt-1 text-xs text-base-content/60">{{ $accessStart->format('d/m/Y H:i:s') }} – {{ $accessEnd->format('d/m/Y H:i:s') }}</p>
+                                                <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.update', [$course, $enrollment, $access->id]) }}">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="hidden" name="_form" value="platform_update">
+                                                    <input type="hidden" name="_platform_session_id" value="{{ $access->id }}">
+                                                    @include('tenant.admin.courses.partials.platform-session-form-fields', [
+                                                        'prefix' => 'platform_'.$access->id,
+                                                        'started' => $editingPlatform ? old('started_at') : $accessStart->format('Y-m-d\\TH:i:s'),
+                                                        'ended' => $editingPlatform ? old('ended_at') : $accessEnd->format('Y-m-d\\TH:i:s'),
+                                                        'permanenceMinutes' => $editingPlatform ? old('permanence_minutes') : intdiv($accessSeconds, 60),
+                                                        'permanenceSeconds' => $editingPlatform ? old('permanence_seconds') : ($accessSeconds % 60),
+                                                        'ipAddress' => $editingPlatform ? old('ip_address') : ($access->ip_address ?? ''),
+                                                    ])
+                                                    <div class="modal-action mt-2">
+                                                        <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                                                        <button type="submit" class="btn btn-primary btn-sm">Salva</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                            <form method="dialog" class="modal-backdrop">
+                                                <button>Chiudi</button>
+                                            </form>
+                                        </dialog>
+                                    </td>
+                                @endtenantcan
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($platformSessions as $access)
-                                @php
-                                    $accessStart = \Illuminate\Support\Carbon::parse($access->started_at)->timezone('Europe/Rome');
-                                    $accessEnd = \Illuminate\Support\Carbon::parse($access->ended_at)->timezone('Europe/Rome');
-                                @endphp
-                                <tr>
-                                    <td class="text-sm whitespace-nowrap">{{ $accessStart->format('d/m/Y H:i') }}</td>
-                                    <td class="text-sm whitespace-nowrap">{{ $accessEnd->format('d/m/Y H:i') }}</td>
-                                    <td class="text-right text-sm tabular-nums">{{ $fmt((int) ($access->total_seconds ?? 0)) }}</td>
-                                    <td class="text-sm font-mono">{{ $access->ip_address ?? '—' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </details>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
 
         @if ($errors->any() && $reopenId !== '' && $sessions->contains(fn ($s) => (string) $s->id === $reopenId))
             <script>
                 document.getElementById(@json('edit-session-'.$reopenId))?.showModal();
+            </script>
+        @endif
+        @if ($errors->any() && $reopenPlatformId !== '' && $platformSessions->contains(fn ($access) => (string) $access->id === $reopenPlatformId))
+            <script>
+                document.getElementById(@json('edit-platform-session-'.$reopenPlatformId))?.showModal();
             </script>
         @endif
     </x-ui.page>

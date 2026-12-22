@@ -56,5 +56,78 @@ final class PlatformSessionService
                 'updated_at' => $occurredAt,
             ]);
     }
+
+    public function createManual(
+        string $userId,
+        Carbon $startedAt,
+        Carbon $endedAt,
+        int $totalSeconds,
+        ?string $ipAddress = null,
+    ): string {
+        $id = (string) Str::uuid();
+        $now = now();
+        $startedAt = $startedAt->copy()->utc();
+        $endedAt = $endedAt->copy()->utc();
+
+        DB::table('platform_sessions')->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'started_at' => $startedAt,
+            'ended_at' => $endedAt,
+            'total_seconds' => max(0, $totalSeconds),
+            'ip_address' => $this->blankToNull($ipAddress),
+            'user_agent' => 'manual',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    public function updateManual(
+        string $sessionId,
+        string $userId,
+        Carbon $startedAt,
+        Carbon $endedAt,
+        int $totalSeconds,
+        ?string $ipAddress = null,
+    ): bool {
+        $current = DB::table('platform_sessions')
+            ->where('id', $sessionId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if (! $current) {
+            return false;
+        }
+
+        DB::table('platform_sessions')
+            ->where('id', $sessionId)
+            ->where('user_id', $userId)
+            ->update([
+                'started_at' => $startedAt->copy()->utc(),
+                'ended_at' => $endedAt->copy()->utc(),
+                'total_seconds' => max(0, $totalSeconds),
+                'ip_address' => $this->blankToNull($ipAddress),
+                'updated_at' => now(),
+            ]);
+
+        return true;
+    }
+
+    public function deleteManual(string $sessionId, string $userId): bool
+    {
+        return DB::table('platform_sessions')
+            ->where('id', $sessionId)
+            ->where('user_id', $userId)
+            ->delete() > 0;
+    }
+
+    private function blankToNull(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
 }
 

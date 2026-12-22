@@ -709,7 +709,7 @@ class CourseController extends Controller
      */
     private function sessionInstant(string $value): Carbon
     {
-        return Date::parse($value, 'Europe/Rome');
+        return Date::parse($value, 'Europe/Rome')->utc();
     }
 
     /**

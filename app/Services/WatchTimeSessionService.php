@@ -76,6 +76,7 @@ class WatchTimeSessionService
         }
 
         $gapSeconds = max(1, (int) config('analytics.watch_time_active_session_gap_seconds', 90));
+        $occurredAt = $occurredAt->copy()->utc();
 
         $latest = DB::table('watch_time_sessions')
             ->where('enrollment_id', $enrollmentId)
@@ -162,6 +163,8 @@ class WatchTimeSessionService
         $id = (string) Str::uuid();
         $now = now();
         $userAgent = trim((string) $userAgent);
+        $startedAt = $startedAt->copy()->utc();
+        $endedAt = $endedAt->copy()->utc();
 
         DB::table('watch_time_sessions')->insert([
             'id' => $id,
@@ -211,6 +214,8 @@ class WatchTimeSessionService
         $videoSeconds = $this->keepUnchangedRemainder(max(0, $videoSeconds), (int) $current->video_seconds);
         $scormSeconds = $this->keepUnchangedRemainder(max(0, $scormSeconds), (int) $current->scorm_seconds);
         $documentSeconds = (int) ($current->document_seconds ?? 0);
+        $startedAt = $startedAt->copy()->utc();
+        $endedAt = $endedAt->copy()->utc();
         $userAgent = trim((string) $userAgent);
         if ($userAgent === '') {
             $userAgent = ($current->user_agent ?? null) === 'manual' ? 'manual' : null;

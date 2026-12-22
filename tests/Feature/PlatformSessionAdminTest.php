@@ -9,6 +9,7 @@ use App\Models\Tenant\Enrollment;
 use App\Models\Tenant\User;
 use App\Services\PlatformSessionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
@@ -53,7 +54,9 @@ class PlatformSessionAdminTest extends TestCase
             ->get(route('tenant.admin.courses.learners.time', [$course, $enrollment]))
             ->assertOk()
             ->assertSee('Modifica accesso in piattaforma', false)
-            ->assertSee('Aggiungi accesso');
+            ->assertSee('Aggiungi accesso')
+            ->assertSee('Importa accessi da CSV')
+            ->assertSee('Elimina tutti gli accessi');
 
         $admin->forceFill(['current_session_id' => null])->save();
 
@@ -80,5 +83,65 @@ class PlatformSessionAdminTest extends TestCase
             '17/12/2026 15:35:40',
             Carbon::parse((string) $row->ended_at)->timezone('Europe/Rome')->format('d/m/Y H:i:s'),
         );
+    }
+
+    #[Test]
+    public function admin_can_import_platform_csv_and_delete_all_accesses(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'must_change_password' => false,
+        ]);
+        $learner = User::factory()->create([
+            'role' => 'learner',
+            'must_change_password' => false,
+        ]);
+        $course = Course::query()->create([
+            'title' => 'Corso prova',
+            'slug' => 'corso-prova-platform-import',
+            'status' => 'published',
+        ]);
+        $enrollment = Enrollment::query()->create([
+            'user_id' => $learner->id,
+            'course_id' => $course->id,
+            'status' => 'active',
+            'enrolled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('tenant.admin.courses.learners.time.platform-sessions.template', [$course, $enrollment]))
+            ->assertOk()
+            ->assertHeader('content-disposition');
+
+        $admin->forceFill(['current_session_id' => null])->save();
+
+        $csv = UploadedFile::fake()->createWithContent(
+            'accessi.csv',
+            "ingresso;uscita;minuti_permanenza;secondi_permanenza;ip\n"
+            ."17/12/2026 14:27:10;17/12/2026 15:35:40;24;12;192.168.10.107\n",
+        );
+
+        $this->actingAs($admin)
+            ->post(route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]), [
+                'csv_file' => $csv,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $row = DB::table('platform_sessions')->where('user_id', $learner->id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame(24 * 60 + 12, (int) $row->total_seconds);
+        $this->assertSame(
+            '17/12/2026 14:27:10',
+            Carbon::parse((string) $row->started_at)->timezone('Europe/Rome')->format('d/m/Y H:i:s'),
+        );
+
+        $admin->forceFill(['current_session_id' => null])->save();
+
+        $this->actingAs($admin)
+            ->delete(route('tenant.admin.courses.learners.time.platform-sessions.destroy-all', [$course, $enrollment]))
+            ->assertRedirect();
+
+        $this->assertSame(0, DB::table('platform_sessions')->where('user_id', $learner->id)->count());
     }
 }

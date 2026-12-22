@@ -63,11 +63,13 @@ final class PlatformSessionService
         Carbon $endedAt,
         int $totalSeconds,
         ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): string {
         $id = (string) Str::uuid();
         $now = now();
         $startedAt = $startedAt->copy()->utc();
         $endedAt = $endedAt->copy()->utc();
+        $userAgent = trim((string) $userAgent);
 
         DB::table('platform_sessions')->insert([
             'id' => $id,
@@ -76,7 +78,7 @@ final class PlatformSessionService
             'ended_at' => $endedAt,
             'total_seconds' => max(0, $totalSeconds),
             'ip_address' => $this->blankToNull($ipAddress),
-            'user_agent' => 'manual',
+            'user_agent' => $userAgent === '' ? 'manual' : mb_substr($userAgent, 0, 2000),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -121,6 +123,13 @@ final class PlatformSessionService
             ->where('id', $sessionId)
             ->where('user_id', $userId)
             ->delete() > 0;
+    }
+
+    public function deleteAll(string $userId): int
+    {
+        return DB::table('platform_sessions')
+            ->where('user_id', $userId)
+            ->delete();
     }
 
     private function blankToNull(?string $value): ?string

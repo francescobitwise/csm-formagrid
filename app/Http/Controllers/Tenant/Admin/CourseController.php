@@ -12,6 +12,7 @@ use App\Models\Tenant\Enrollment;
 use App\Models\Tenant\Lesson;
 use App\Models\Tenant\User;
 use App\Services\CourseAutoEnrollmentService;
+use App\Services\PlatformSessionImportService;
 use App\Services\PlatformSessionService;
 use App\Services\SessionLessonProgressService;
 use App\Services\WatchTimeSessionImportService;
@@ -570,6 +571,85 @@ class CourseController extends Controller
         }
 
         return back()->with('toast', 'Accesso in piattaforma eliminato.');
+    }
+
+    public function destroyAllLearnerPlatformSessions(Request $request, Course $course, Enrollment $enrollment, PlatformSessionService $sessions)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+        $this->assertTenantAdmin($request, 'Solo l\'amministratore può eliminare tutti gli accessi in piattaforma.');
+
+        $deleted = $sessions->deleteAll($this->enrollmentUserId($enrollment));
+        if ($deleted === 0) {
+            return back()->with('toast', 'Nessun accesso in piattaforma da eliminare.');
+        }
+
+        $message = $deleted === 1
+            ? 'Eliminato 1 accesso in piattaforma.'
+            : "Eliminati {$deleted} accessi in piattaforma.";
+
+        return back()->with('toast', $message);
+    }
+
+    public function importLearnerPlatformSessions(Request $request, Course $course, Enrollment $enrollment, PlatformSessionImportService $import, PlatformSessionService $sessions)
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+
+        $request->validate([
+            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ], [
+            'csv_file.required' => 'Seleziona un file CSV.',
+            'csv_file.mimes' => 'Il file deve essere un CSV.',
+            'csv_file.max' => 'Il file supera i 2 MB.',
+        ]);
+
+        $parsed = $import->parse($request->file('csv_file')->getRealPath());
+        $userId = $this->enrollmentUserId($enrollment);
+
+        DB::transaction(function () use ($parsed, $sessions, $userId) {
+            foreach ($parsed['rows'] as $row) {
+                $sessions->createManual(
+                    $userId,
+                    $row['started_at'],
+                    $row['ended_at'],
+                    $row['total_seconds'],
+                    $row['ip_address'] ?? null,
+                    $row['user_agent'] ?? null,
+                );
+            }
+        });
+
+        $created = count($parsed['rows']);
+        $toast = match (true) {
+            $created === 0 => 'Nessun accesso in piattaforma importato.',
+            $created === 1 => 'Importato 1 accesso in piattaforma.',
+            default => "Importati {$created} accessi in piattaforma.",
+        };
+        if ($parsed['errors'] !== [] && $created > 0) {
+            $toast .= ' Alcune righe non sono state importate.';
+        }
+
+        return back()
+            ->with('toast', $toast)
+            ->with('platform_import_errors', $parsed['errors']);
+    }
+
+    public function learnerPlatformSessionsTemplate(Course $course, Enrollment $enrollment): StreamedResponse
+    {
+        $this->abortUnlessEnrollmentOnCourse($course, $enrollment);
+
+        return response()->streamDownload(function () {
+            $out = fopen('php://output', 'wb');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['ingresso', 'uscita', 'minuti_permanenza', 'secondi_permanenza', 'ip', 'user_agent'], ';');
+            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '90', '0', '192.0.2.10', ''], ';');
+            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '48', '12', '', 'Mozilla/5.0'], ';');
+            fclose($out);
+        }, 'modello-accessi-piattaforma.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**

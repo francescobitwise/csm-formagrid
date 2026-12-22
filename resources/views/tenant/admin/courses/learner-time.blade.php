@@ -340,22 +340,57 @@
         </div>
 
         @tenantcan('content.courses.manage')
-            <div class="border-b border-base-300 px-4 py-5 lg:px-6">
-                <h2 class="text-sm font-semibold">Nuovo accesso in piattaforma</h2>
-                <p class="mt-1 text-xs leading-relaxed text-base-content/60">Inserisci ingresso, uscita e permanenza in ora italiana. La permanenza può essere più corta dell’intervallo tra ingresso e uscita.</p>
-                <form class="mt-4 max-w-lg space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.store', [$course, $enrollment]) }}">
-                    @csrf
-                    <input type="hidden" name="_form" value="platform_create">
-                    @include('tenant.admin.courses.partials.platform-session-form-fields', [
-                        'prefix' => 'platform_new',
-                        'started' => $creatingPlatform ? old('started_at') : '',
-                        'ended' => $creatingPlatform ? old('ended_at') : '',
-                        'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
-                        'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
-                        'ipAddress' => $creatingPlatform ? old('ip_address') : '',
-                    ])
-                    <button type="submit" class="btn btn-primary btn-sm">Aggiungi accesso</button>
-                </form>
+            <div class="grid gap-6 border-b border-base-300 px-4 py-5 lg:grid-cols-2 lg:px-6">
+                <div>
+                    <h2 class="text-sm font-semibold">Nuovo accesso in piattaforma</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">Inserisci ingresso, uscita e permanenza in ora italiana. La permanenza può essere più corta dell’intervallo tra ingresso e uscita.</p>
+                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.store', [$course, $enrollment]) }}">
+                        @csrf
+                        <input type="hidden" name="_form" value="platform_create">
+                        @include('tenant.admin.courses.partials.platform-session-form-fields', [
+                            'prefix' => 'platform_new',
+                            'started' => $creatingPlatform ? old('started_at') : '',
+                            'ended' => $creatingPlatform ? old('ended_at') : '',
+                            'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
+                            'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
+                            'ipAddress' => $creatingPlatform ? old('ip_address') : '',
+                        ])
+                        <button type="submit" class="btn btn-primary btn-sm">Aggiungi accesso</button>
+                    </form>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold">Importa accessi da CSV</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">
+                        Prima riga di intestazione. Separatore virgola o punto e virgola.
+                        Colonne: <span class="font-mono">ingresso</span>, <span class="font-mono">uscita</span>,
+                        <span class="font-mono">minuti_permanenza</span>,
+                        <span class="font-mono">secondi_permanenza</span> (facoltativi),
+                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
+                        I minuti sono un numero, anche con decimali: <span class="font-mono">70</span> oppure <span class="font-mono">70,5</span>.
+                        Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
+                        L’import aggiunge accessi, non sostituisce quelli già presenti.
+                    </p>
+                    <a href="{{ route('tenant.admin.courses.learners.time.platform-sessions.template', [$course, $enrollment]) }}"
+                       data-no-loader
+                       class="mt-3 inline-block link link-primary text-xs font-semibold">
+                        Scarica il modello CSV
+                    </a>
+                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]) }}">
+                        @csrf
+                        <input id="platform_csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
+                        <button type="submit" class="btn btn-outline btn-sm">Importa CSV</button>
+                    </form>
+                    @if (session('platform_import_errors'))
+                        <div class="mt-4 border border-warning/40 bg-warning/10 p-3 text-xs">
+                            <p class="font-semibold">Righe non importate</p>
+                            <ul class="mt-2 list-inside list-disc space-y-1">
+                                @foreach (session('platform_import_errors') as $importError)
+                                    <li>{{ $importError }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </div>
             </div>
         @endtenantcan
 
@@ -437,6 +472,18 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+        @endif
+
+        @if ($canEditEnrollment && $platformSessions->isNotEmpty())
+            <div class="flex justify-end border-b border-base-300 px-4 py-3 lg:px-6">
+                <form method="post"
+                      action="{{ route('tenant.admin.courses.learners.time.platform-sessions.destroy-all', [$course, $enrollment]) }}"
+                      onsubmit="return confirm('Eliminare tutti gli accessi in piattaforma di questo utente? Anche quelli fuori dal periodo filtrato. Valgono per tutti i suoi corsi. Non si può annullare.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-outline btn-sm text-error">Elimina tutti gli accessi</button>
+                </form>
             </div>
         @endif
 

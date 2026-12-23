@@ -644,8 +644,8 @@ class CourseController extends Controller
             }
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['ingresso', 'uscita', 'minuti_permanenza', 'secondi_permanenza', 'ip', 'user_agent'], ';');
-            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '90', '0', '192.0.2.10', ''], ';');
-            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '48', '12', '', 'Mozilla/5.0'], ';');
+            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '01:30:00', '', '192.0.2.10', ''], ';');
+            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '00:48:12', '', '', 'Mozilla/5.0'], ';');
             fclose($out);
         }, 'modello-accessi-piattaforma.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -684,8 +684,8 @@ class CourseController extends Controller
             }
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['inizio', 'fine', 'minuti_video', 'minuti_scorm', 'lezione', 'ip', 'user_agent'], ';');
-            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '90', '0', '', '192.0.2.10', ''], ';');
-            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '0', '60', 'Introduzione', '', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'], ';');
+            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '01:30:00', '00:00:00', '', '192.0.2.10', ''], ';');
+            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '00:00:00', '01:00:00', 'Introduzione', '', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'], ';');
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',

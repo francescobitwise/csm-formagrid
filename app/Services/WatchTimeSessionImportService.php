@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\CsvDuration;
 use Illuminate\Support\Carbon;
 
 final class WatchTimeSessionImportService
@@ -152,7 +153,7 @@ final class WatchTimeSessionImportService
         $video = $this->minutesToSeconds($this->cell($row, $map['minuti_video'] ?? null));
         $scorm = $this->minutesToSeconds($this->cell($row, $map['minuti_scorm'] ?? null));
         if ($video === null || $scorm === null) {
-            return ['error' => "Riga {$line}: i minuti devono essere numeri maggiori o uguali a zero."];
+            return ['error' => "Riga {$line}: la durata deve essere hh:mm:ss oppure minuti numerici."];
         }
 
         $lessonTitle = $this->cell($row, $map['lezione'] ?? null);
@@ -221,29 +222,7 @@ final class WatchTimeSessionImportService
 
     private function minutesToSeconds(string $raw): ?int
     {
-        $raw = trim($raw);
-        if ($raw === '') {
-            return 0;
-        }
-
-        $raw = str_replace(' ', '', $raw);
-        if (str_contains($raw, ',') && str_contains($raw, '.')) {
-            $raw = str_replace('.', '', $raw);
-            $raw = str_replace(',', '.', $raw);
-        } else {
-            $raw = str_replace(',', '.', $raw);
-        }
-
-        if (! is_numeric($raw)) {
-            return null;
-        }
-
-        $minutes = (float) $raw;
-        if ($minutes < 0 || $minutes > 1_000_000) {
-            return null;
-        }
-
-        return (int) round($minutes * 60);
+        return CsvDuration::toSeconds($raw);
     }
 
     /**

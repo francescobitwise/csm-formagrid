@@ -77,6 +77,23 @@ class WatchTimeSessionImportServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_accepts_hh_mm_ss_durations(): void
+    {
+        $path = $this->csv("inizio;fine;minuti_video;minuti_scorm\n"
+            ."28/03/2026 09:00;28/03/2026 10:30;01:30:00;00:00:00\n"
+            ."28/03/2026 14:00;28/03/2026 15:08;00:00:00;01:07:14\n"
+            ."28/03/2026 16:00;28/03/2026 17:00;01:30;00:00:00\n");
+
+        $parsed = $this->service->parse($path, []);
+
+        $this->assertCount(2, $parsed['rows']);
+        $this->assertSame(90 * 60, $parsed['rows'][0]['video_seconds']);
+        $this->assertSame(67 * 60 + 14, $parsed['rows'][1]['scorm_seconds']);
+        $this->assertCount(1, $parsed['errors']);
+        $this->assertStringContainsString('durata', $parsed['errors'][0]);
+    }
+
+    #[Test]
     public function it_rejects_a_header_without_required_columns(): void
     {
         $path = $this->csv("nome;email\nMario;mario@example.test\n");

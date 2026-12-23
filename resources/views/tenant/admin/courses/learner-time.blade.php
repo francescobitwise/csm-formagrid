@@ -168,6 +168,7 @@
                         <span class="font-mono">lezione</span> (facoltativa, titolo esatto),
                         <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
                         Senza user agent la sessione resta «Manuale».
+                        Durata in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">01:07:14</span>. Restano validi anche i minuti numerici.
                         Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
                         Con la lezione indicata, il tempo che ne copre la durata aggiorna anche la percentuale del corso.
                     </p>
@@ -366,7 +367,7 @@
                         <span class="font-mono">minuti_permanenza</span>,
                         <span class="font-mono">secondi_permanenza</span> (facoltativi),
                         <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
-                        I minuti sono un numero, anche con decimali: <span class="font-mono">70</span> oppure <span class="font-mono">70,5</span>.
+                        Permanenza in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">02:54:37</span>. Restano validi anche i minuti numerici, con secondi facoltativi.
                         Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
                         L’import aggiunge accessi, non sostituisce quelli già presenti.
                     </p>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\CsvDuration;
 use Illuminate\Support\Carbon;
 
 final class PlatformSessionImportService
@@ -149,7 +150,7 @@ final class PlatformSessionImportService
 
         $seconds = $this->permanenceSeconds($row, $map);
         if ($seconds === null) {
-            return ['error' => "Riga {$line}: la permanenza deve essere in minuti, con secondi facoltativi tra 0 e 59."];
+            return ['error' => "Riga {$line}: la permanenza deve essere hh:mm:ss oppure minuti, con secondi facoltativi tra 0 e 59."];
         }
 
         $ip = $this->cell($row, $map['ip'] ?? null);
@@ -178,9 +179,14 @@ final class PlatformSessionImportService
     private function permanenceSeconds(array $row, array $map): ?int
     {
         if (isset($map['minuti_permanenza'])) {
-            $minutes = $this->minutesToSeconds($this->cell($row, $map['minuti_permanenza']));
-            if ($minutes === null) {
+            $rawMinutes = $this->cell($row, $map['minuti_permanenza']);
+            $seconds = CsvDuration::toSeconds($rawMinutes);
+            if ($seconds === null) {
                 return null;
+            }
+
+            if (str_contains($rawMinutes, ':')) {
+                return $seconds;
             }
 
             $extra = 0;
@@ -194,10 +200,10 @@ final class PlatformSessionImportService
                 }
             }
 
-            return $minutes + $extra;
+            return $seconds + $extra;
         }
 
-        return $this->minutesToSeconds($this->cell($row, $map['permanenza'] ?? null));
+        return CsvDuration::toSeconds($this->cell($row, $map['permanenza'] ?? null));
     }
 
     private function parseWhen(string $value): ?Carbon
@@ -232,33 +238,6 @@ final class PlatformSessionImportService
         }
 
         return null;
-    }
-
-    private function minutesToSeconds(string $raw): ?int
-    {
-        $raw = trim($raw);
-        if ($raw === '') {
-            return 0;
-        }
-
-        $raw = str_replace(' ', '', $raw);
-        if (str_contains($raw, ',') && str_contains($raw, '.')) {
-            $raw = str_replace('.', '', $raw);
-            $raw = str_replace(',', '.', $raw);
-        } else {
-            $raw = str_replace(',', '.', $raw);
-        }
-
-        if (! is_numeric($raw)) {
-            return null;
-        }
-
-        $minutes = (float) $raw;
-        if ($minutes < 0 || $minutes > 1_000_000) {
-            return null;
-        }
-
-        return (int) round($minutes * 60);
     }
 
     /**

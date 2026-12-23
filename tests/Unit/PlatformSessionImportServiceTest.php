@@ -42,6 +42,21 @@ class PlatformSessionImportServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_accepts_hh_mm_ss_permanence(): void
+    {
+        $path = $this->csv("ingresso;uscita;permanenza\n"
+            ."07/12/2099 09:00:00;07/12/2099 11:54:37;02:54:37\n"
+            ."07/12/2099 14:58:31;07/12/2099 16:07:40;01:09:09\n");
+
+        $parsed = $this->service->parse($path);
+
+        $this->assertCount(2, $parsed['rows']);
+        $this->assertSame([], $parsed['errors']);
+        $this->assertSame(2 * 3600 + 54 * 60 + 37, $parsed['rows'][0]['total_seconds']);
+        $this->assertSame(69 * 60 + 9, $parsed['rows'][1]['total_seconds']);
+    }
+
+    #[Test]
     public function it_accepts_a_single_permanenza_column_in_minutes(): void
     {
         $path = $this->csv("inizio,fine,permanenza\n"

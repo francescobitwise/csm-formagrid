@@ -17,3 +17,7 @@ if (document.querySelector('[data-bulk-lesson-upload]')) {
 if (document.querySelector('form[data-upload-form]')) {
     import('./form-upload-progress').then((m) => m.initFormUploadProgress());
 }
+
+if (document.getElementById('learner-time-chart')) {
+    import('./learner-time-chart').then((m) => m.initLearnerTimeChart());
+}

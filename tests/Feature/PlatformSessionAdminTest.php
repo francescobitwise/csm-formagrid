@@ -56,7 +56,9 @@ class PlatformSessionAdminTest extends TestCase
             ->assertSee('Modifica accesso in piattaforma', false)
             ->assertSee('Aggiungi accesso')
             ->assertSee('Importa accessi da CSV')
-            ->assertSee('Elimina tutti gli accessi');
+            ->assertSee('Elimina tutti gli accessi')
+            ->assertSee('Confronto tempi')
+            ->assertSee('learner-time-chart', false);
 
         $admin->forceFill(['current_session_id' => null])->save();
 

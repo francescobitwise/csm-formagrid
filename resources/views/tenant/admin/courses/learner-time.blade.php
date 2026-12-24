@@ -136,6 +136,8 @@
             />
         </div>
 
+        @include('tenant.admin.courses.partials.learner-time-chart')
+
         @tenantcan('content.courses.manage')
             <div class="grid gap-6 border-b border-base-300 px-4 py-5 lg:grid-cols-2 lg:px-6">
                 <div>

@@ -138,69 +138,17 @@
 
         @include('tenant.admin.courses.partials.learner-time-chart')
 
-        @tenantcan('content.courses.manage')
-            <div class="grid gap-6 border-b border-base-300 px-4 py-5 lg:grid-cols-2 lg:px-6">
-                <div>
-                    <h2 class="text-sm font-semibold">Nuova sessione</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">I minuti si sommano al totale visto. Se indichi la lezione e il tempo copre la sua durata, la percentuale del corso avanza. Senza lezione restano solo i minuti.</p>
-                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.sessions.store', [$course, $enrollment]) }}">
-                        @csrf
-                        <input type="hidden" name="_form" value="create">
-                        @include('tenant.admin.courses.partials.session-form-fields', [
-                            'prefix' => 'new',
-                            'lessons' => $lessons,
-                            'started' => $creating ? old('started_at') : '',
-                            'ended' => $creating ? old('ended_at') : '',
-                            'videoMinutes' => $creating ? old('video_minutes', 0) : 0,
-                            'scormMinutes' => $creating ? old('scorm_minutes', 0) : 0,
-                            'lessonId' => $creating ? old('lesson_id') : '',
-                            'ipAddress' => $creating ? old('ip_address') : '',
-                            'userAgent' => $creating ? old('user_agent') : '',
-                        ])
-                        <button type="submit" class="btn btn-primary btn-sm">Aggiungi sessione</button>
-                    </form>
-                </div>
-
-                <div>
-                    <h2 class="text-sm font-semibold">Importa sessioni da CSV</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">
-                        Prima riga di intestazione. Separatore virgola o punto e virgola.
-                        Colonne: <span class="font-mono">inizio</span>, <span class="font-mono">fine</span>,
-                        <span class="font-mono">minuti_video</span> e/o <span class="font-mono">minuti_scorm</span>,
-                        <span class="font-mono">lezione</span> (facoltativa, titolo esatto),
-                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
-                        Senza user agent la sessione resta «Manuale».
-                        Durata in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">01:07:14</span>. Restano validi anche i minuti numerici.
-                        Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
-                        Con la lezione indicata, il tempo che ne copre la durata aggiorna anche la percentuale del corso.
-                    </p>
-                    <a href="{{ route('tenant.admin.courses.learners.time.sessions.template', [$course, $enrollment]) }}"
-                       data-no-loader
-                       class="mt-3 inline-block link link-primary text-xs font-semibold">
-                        Scarica il modello CSV
-                    </a>
-                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.sessions.import', [$course, $enrollment]) }}">
-                        @csrf
-                        <input id="csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
-                        <button type="submit" class="btn btn-outline btn-sm">Importa CSV</button>
-                    </form>
-                    @if (session('import_errors'))
-                        <div class="mt-4 border border-warning/40 bg-warning/10 p-3 text-xs">
-                            <p class="font-semibold">Righe non importate</p>
-                            <ul class="mt-2 list-inside list-disc space-y-1">
-                                @foreach (session('import_errors') as $importError)
-                                    <li>{{ $importError }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
-                </div>
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-base-300 px-4 py-4 lg:px-6">
+            <div>
+                <h2 class="text-sm font-semibold">Sessioni</h2>
+                <p class="mt-1 text-xs text-base-content/60">Ogni riga è un intervallo di visione, in ora italiana. Le sessioni manuali e quelle importate compaiono come «Manuale».</p>
             </div>
-        @endtenantcan
-
-        <div class="border-b border-base-300 px-4 py-4 lg:px-6">
-            <h2 class="text-sm font-semibold">Sessioni</h2>
-            <p class="mt-1 text-xs text-base-content/60">Ogni riga è un intervallo di visione, in ora italiana. Le sessioni manuali e quelle importate compaiono come «Manuale».</p>
+            @tenantcan('content.courses.manage')
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" data-modal-open="create-session-modal">Nuova sessione</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-modal-open="import-session-modal">Importa CSV</button>
+                </div>
+            @endtenantcan
         </div>
 
         <div class="overflow-x-auto border-b border-base-300">
@@ -332,70 +280,23 @@
         @php
             $platformTotalSeconds = (int) $platformSessions->sum(fn ($access) => (int) ($access->total_seconds ?? 0));
         @endphp
-        <div class="border-b border-base-300 px-4 py-4 lg:px-6">
-            <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
-            <p class="mt-2 text-sm text-base-content/80">
-                Totale accesso in piattaforma
-                <strong class="text-base-content">{{ $fmtPlatform($platformTotalSeconds) }}</strong>
-                <span class="text-base-content/60">· {{ $platformSessions->count() }} {{ $platformSessions->count() === 1 ? 'accesso' : 'accessi' }}</span>
-            </p>
-            <p class="mt-1 text-xs text-base-content/60">Somma delle permanenze, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta. Gli accessi sono dell’utente e valgono per tutti i suoi corsi.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
-        </div>
-
-        @tenantcan('content.courses.manage')
-            <div class="grid gap-6 border-b border-base-300 px-4 py-5 lg:grid-cols-2 lg:px-6">
-                <div>
-                    <h2 class="text-sm font-semibold">Nuovo accesso in piattaforma</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">Inserisci ingresso, uscita e permanenza in ora italiana. La permanenza può essere più corta dell’intervallo tra ingresso e uscita.</p>
-                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.store', [$course, $enrollment]) }}">
-                        @csrf
-                        <input type="hidden" name="_form" value="platform_create">
-                        @include('tenant.admin.courses.partials.platform-session-form-fields', [
-                            'prefix' => 'platform_new',
-                            'started' => $creatingPlatform ? old('started_at') : '',
-                            'ended' => $creatingPlatform ? old('ended_at') : '',
-                            'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
-                            'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
-                            'ipAddress' => $creatingPlatform ? old('ip_address') : '',
-                        ])
-                        <button type="submit" class="btn btn-primary btn-sm">Aggiungi accesso</button>
-                    </form>
-                </div>
-                <div>
-                    <h2 class="text-sm font-semibold">Importa accessi da CSV</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">
-                        Prima riga di intestazione. Separatore virgola o punto e virgola.
-                        Colonne: <span class="font-mono">ingresso</span>, <span class="font-mono">uscita</span>,
-                        <span class="font-mono">minuti_permanenza</span>,
-                        <span class="font-mono">secondi_permanenza</span> (facoltativi),
-                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
-                        Permanenza in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">02:54:37</span>. Restano validi anche i minuti numerici, con secondi facoltativi.
-                        Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
-                        L’import aggiunge accessi, non sostituisce quelli già presenti.
-                    </p>
-                    <a href="{{ route('tenant.admin.courses.learners.time.platform-sessions.template', [$course, $enrollment]) }}"
-                       data-no-loader
-                       class="mt-3 inline-block link link-primary text-xs font-semibold">
-                        Scarica il modello CSV
-                    </a>
-                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]) }}">
-                        @csrf
-                        <input id="platform_csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
-                        <button type="submit" class="btn btn-outline btn-sm">Importa CSV</button>
-                    </form>
-                    @if (session('platform_import_errors'))
-                        <div class="mt-4 border border-warning/40 bg-warning/10 p-3 text-xs">
-                            <p class="font-semibold">Righe non importate</p>
-                            <ul class="mt-2 list-inside list-disc space-y-1">
-                                @foreach (session('platform_import_errors') as $importError)
-                                    <li>{{ $importError }}</li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @endif
-                </div>
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-base-300 px-4 py-4 lg:px-6">
+            <div>
+                <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
+                <p class="mt-2 text-sm text-base-content/80">
+                    Totale accesso in piattaforma
+                    <strong class="text-base-content">{{ $fmtPlatform($platformTotalSeconds) }}</strong>
+                    <span class="text-base-content/60">· {{ $platformSessions->count() }} {{ $platformSessions->count() === 1 ? 'accesso' : 'accessi' }}</span>
+                </p>
+                <p class="mt-1 text-xs text-base-content/60">Somma delle permanenze, in ora italiana. La permanenza cresce mentre la pagina del corso resta aperta. Gli accessi sono dell’utente e valgono per tutti i suoi corsi.@if (! empty($reportPeriodLabel)) Periodo {{ $reportPeriodLabel }}.@endif</p>
             </div>
-        @endtenantcan
+            @tenantcan('content.courses.manage')
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" data-modal-open="create-platform-modal">Nuovo accesso</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-modal-open="import-platform-modal">Importa CSV</button>
+                </div>
+            @endtenantcan
+        </div>
 
         @if ($platformSessions->isEmpty())
             <div class="px-4 py-8 text-center text-sm text-base-content/70 lg:px-6">Nessun accesso registrato.</div>
@@ -489,6 +390,146 @@
                 </form>
             </div>
         @endif
+
+        @tenantcan('content.courses.manage')
+            <dialog id="create-session-modal" class="modal text-left" data-ui-modal @if ($creating && $errors->any()) data-open-on-load="1" @endif>
+                <div class="modal-box max-w-lg">
+                    <h3 class="text-base font-semibold">Nuova sessione</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">I minuti si sommano al totale visto. Se indichi la lezione e il tempo copre la sua durata, la percentuale del corso avanza. Senza lezione restano solo i minuti.</p>
+                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.sessions.store', [$course, $enrollment]) }}">
+                        @csrf
+                        <input type="hidden" name="_form" value="create">
+                        @include('tenant.admin.courses.partials.session-form-fields', [
+                            'prefix' => 'new',
+                            'lessons' => $lessons,
+                            'started' => $creating ? old('started_at') : '',
+                            'ended' => $creating ? old('ended_at') : '',
+                            'videoMinutes' => $creating ? old('video_minutes', 0) : 0,
+                            'scormMinutes' => $creating ? old('scorm_minutes', 0) : 0,
+                            'lessonId' => $creating ? old('lesson_id') : '',
+                            'ipAddress' => $creating ? old('ip_address') : '',
+                            'userAgent' => $creating ? old('user_agent') : '',
+                        ])
+                        <div class="modal-action mt-2">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Aggiungi sessione</button>
+                        </div>
+                    </form>
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>Chiudi</button>
+                </form>
+            </dialog>
+
+            <dialog id="import-session-modal" class="modal text-left" data-ui-modal @if (session('import_errors') || (old('_form') === 'import' && $errors->any())) data-open-on-load="1" @endif>
+                <div class="modal-box max-w-lg">
+                    <h3 class="text-base font-semibold">Importa sessioni da CSV</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">
+                        Prima riga di intestazione. Separatore virgola o punto e virgola.
+                        Colonne: <span class="font-mono">inizio</span>, <span class="font-mono">fine</span>,
+                        <span class="font-mono">minuti_video</span> e/o <span class="font-mono">minuti_scorm</span>,
+                        <span class="font-mono">lezione</span> (facoltativa, titolo esatto),
+                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
+                        Durata in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">01:07:14</span>.
+                        Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
+                    </p>
+                    <a href="{{ route('tenant.admin.courses.learners.time.sessions.template', [$course, $enrollment]) }}"
+                       data-no-loader
+                       class="mt-3 inline-block link link-primary text-xs font-semibold">
+                        Scarica il modello CSV
+                    </a>
+                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.sessions.import', [$course, $enrollment]) }}">
+                        @csrf
+                        <input type="hidden" name="_form" value="import">
+                        <input id="csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
+                        <div class="modal-action mt-2">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Importa CSV</button>
+                        </div>
+                    </form>
+                    @if (session('import_errors'))
+                        <div class="mt-4 border border-warning/40 bg-warning/10 p-3 text-xs">
+                            <p class="font-semibold">Righe non importate</p>
+                            <ul class="mt-2 list-inside list-disc space-y-1">
+                                @foreach (session('import_errors') as $importError)
+                                    <li>{{ $importError }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>Chiudi</button>
+                </form>
+            </dialog>
+
+            <dialog id="create-platform-modal" class="modal text-left" data-ui-modal @if ($creatingPlatform && $errors->any()) data-open-on-load="1" @endif>
+                <div class="modal-box max-w-lg">
+                    <h3 class="text-base font-semibold">Nuovo accesso in piattaforma</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">Inserisci ingresso, uscita e permanenza in ora italiana. La permanenza può essere più corta dell’intervallo tra ingresso e uscita.</p>
+                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.store', [$course, $enrollment]) }}">
+                        @csrf
+                        <input type="hidden" name="_form" value="platform_create">
+                        @include('tenant.admin.courses.partials.platform-session-form-fields', [
+                            'prefix' => 'platform_new',
+                            'started' => $creatingPlatform ? old('started_at') : '',
+                            'ended' => $creatingPlatform ? old('ended_at') : '',
+                            'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
+                            'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
+                            'ipAddress' => $creatingPlatform ? old('ip_address') : '',
+                        ])
+                        <div class="modal-action mt-2">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Aggiungi accesso</button>
+                        </div>
+                    </form>
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>Chiudi</button>
+                </form>
+            </dialog>
+
+            <dialog id="import-platform-modal" class="modal text-left" data-ui-modal @if (session('platform_import_errors') || (old('_form') === 'platform_import' && $errors->any())) data-open-on-load="1" @endif>
+                <div class="modal-box max-w-lg">
+                    <h3 class="text-base font-semibold">Importa accessi da CSV</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">
+                        Prima riga di intestazione. Separatore virgola o punto e virgola.
+                        Colonne: <span class="font-mono">ingresso</span>, <span class="font-mono">uscita</span>,
+                        <span class="font-mono">permanenza</span> in un solo valore <span class="font-mono">hh:mm:ss</span>,
+                        ad esempio <span class="font-mono">02:54:37</span>.
+                        <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> sono facoltativi.
+                        L’import aggiunge accessi, non sostituisce quelli già presenti.
+                    </p>
+                    <a href="{{ route('tenant.admin.courses.learners.time.platform-sessions.template', [$course, $enrollment]) }}"
+                       data-no-loader
+                       class="mt-3 inline-block link link-primary text-xs font-semibold">
+                        Scarica il modello CSV
+                    </a>
+                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]) }}">
+                        @csrf
+                        <input type="hidden" name="_form" value="platform_import">
+                        <input id="platform_csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
+                        <div class="modal-action mt-2">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Importa CSV</button>
+                        </div>
+                    </form>
+                    @if (session('platform_import_errors'))
+                        <div class="mt-4 border border-warning/40 bg-warning/10 p-3 text-xs">
+                            <p class="font-semibold">Righe non importate</p>
+                            <ul class="mt-2 list-inside list-disc space-y-1">
+                                @foreach (session('platform_import_errors') as $importError)
+                                    <li>{{ $importError }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>Chiudi</button>
+                </form>
+            </dialog>
+        @endtenantcan
 
         @if ($errors->any() && $reopenId !== '' && $sessions->contains(fn ($s) => (string) $s->id === $reopenId))
             <script>

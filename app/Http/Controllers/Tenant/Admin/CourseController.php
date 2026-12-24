@@ -643,9 +643,9 @@ class CourseController extends Controller
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['ingresso', 'uscita', 'minuti_permanenza', 'secondi_permanenza', 'ip', 'user_agent'], ';');
-            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '01:30:00', '', '192.0.2.10', ''], ';');
-            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '00:48:12', '', '', 'Mozilla/5.0'], ';');
+            fputcsv($out, ['ingresso', 'uscita', 'permanenza', 'ip', 'user_agent'], ';');
+            fputcsv($out, ['28/03/2026 09:00', '28/03/2026 10:30', '01:30:00', '192.0.2.10', ''], ';');
+            fputcsv($out, ['28/03/2026 14:00', '28/03/2026 15:00', '00:48:12', '', 'Mozilla/5.0'], ';');
             fclose($out);
         }, 'modello-accessi-piattaforma.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',

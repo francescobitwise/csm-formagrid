@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Support\CsvDuration;
 use Illuminate\Support\Carbon;
 
 final class PlatformSessionImportService
@@ -51,12 +50,12 @@ final class PlatformSessionImportService
             ];
         }
 
-        if (! isset($map['minuti_permanenza']) && ! isset($map['permanenza'])) {
+        if (! isset($map['permanenza'])) {
             fclose($handle);
 
             return [
                 'rows' => [],
-                'errors' => ['Aggiungi la colonna minuti_permanenza oppure permanenza.'],
+                'errors' => ['Aggiungi la colonna permanenza, in formato hh:mm:ss.'],
             ];
         }
 
@@ -122,9 +121,7 @@ final class PlatformSessionImportService
         return match ($key) {
             'ingresso', 'inizio', 'started_at', 'start', 'dal', 'from' => 'ingresso',
             'uscita', 'fine', 'ended_at', 'end', 'al', 'to' => 'uscita',
-            'minuti_permanenza', 'permanenza_minuti', 'minuti', 'minutes' => 'minuti_permanenza',
-            'secondi_permanenza', 'permanenza_secondi', 'secondi', 'seconds' => 'secondi_permanenza',
-            'permanenza', 'durata', 'tempo' => 'permanenza',
+            'permanenza', 'durata' => 'permanenza',
             'ip', 'ip_address', 'indirizzo_ip' => 'ip',
             'user_agent', 'useragent', 'browser' => 'user_agent',
             default => $key,
@@ -150,7 +147,7 @@ final class PlatformSessionImportService
 
         $seconds = $this->permanenceSeconds($row, $map);
         if ($seconds === null) {
-            return ['error' => "Riga {$line}: la permanenza deve essere hh:mm:ss oppure minuti, con secondi facoltativi tra 0 e 59."];
+            return ['error' => "Riga {$line}: la permanenza deve essere un solo valore hh:mm:ss, ad esempio 02:54:37."];
         }
 
         $ip = $this->cell($row, $map['ip'] ?? null);
@@ -178,32 +175,17 @@ final class PlatformSessionImportService
      */
     private function permanenceSeconds(array $row, array $map): ?int
     {
-        if (isset($map['minuti_permanenza'])) {
-            $rawMinutes = $this->cell($row, $map['minuti_permanenza']);
-            $seconds = CsvDuration::toSeconds($rawMinutes);
-            if ($seconds === null) {
-                return null;
-            }
-
-            if (str_contains($rawMinutes, ':')) {
-                return $seconds;
-            }
-
-            $extra = 0;
-            if (isset($map['secondi_permanenza'])) {
-                $rawSeconds = $this->cell($row, $map['secondi_permanenza']);
-                if ($rawSeconds !== '') {
-                    if (! ctype_digit($rawSeconds) || (int) $rawSeconds > 59) {
-                        return null;
-                    }
-                    $extra = (int) $rawSeconds;
-                }
-            }
-
-            return $seconds + $extra;
+        $raw = str_replace(' ', '', $this->cell($row, $map['permanenza'] ?? null));
+        if (preg_match('/^(\d+):([0-5]?\d):([0-5]?\d)$/', $raw, $parts) !== 1) {
+            return null;
         }
 
-        return CsvDuration::toSeconds($this->cell($row, $map['permanenza'] ?? null));
+        $hours = (int) $parts[1];
+        if ($hours > 1_000_000) {
+            return null;
+        }
+
+        return $hours * 3600 + ((int) $parts[2]) * 60 + (int) $parts[3];
     }
 
     private function parseWhen(string $value): ?Carbon

@@ -55,7 +55,10 @@ class PlatformSessionAdminTest extends TestCase
             ->assertOk()
             ->assertSee('Modifica accesso in piattaforma', false)
             ->assertSee('Aggiungi accesso')
+            ->assertSee('Nuovo accesso')
             ->assertSee('Importa accessi da CSV')
+            ->assertSee('create-platform-modal', false)
+            ->assertSee('import-platform-modal', false)
             ->assertSee('Elimina tutti gli accessi')
             ->assertSee('Confronto tempi')
             ->assertSee('learner-time-chart', false);
@@ -119,8 +122,8 @@ class PlatformSessionAdminTest extends TestCase
 
         $csv = UploadedFile::fake()->createWithContent(
             'accessi.csv',
-            "ingresso;uscita;minuti_permanenza;secondi_permanenza;ip\n"
-            ."17/12/2026 14:27:10;17/12/2026 15:35:40;24;12;192.168.10.107\n",
+            "ingresso;uscita;permanenza;ip\n"
+            ."17/12/2026 14:27:10;17/12/2026 15:35:40;00:24:12;192.168.10.107\n",
         );
 
         $this->actingAs($admin)

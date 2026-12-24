@@ -22,4 +22,15 @@ class CsvDurationTest extends TestCase
         $this->assertNull(CsvDuration::toSeconds('01:60:00'));
         $this->assertNull(CsvDuration::toSeconds('2h 54min 37s'));
     }
+
+    #[Test]
+    public function clock_parser_accepts_only_hh_mm_ss(): void
+    {
+        $this->assertSame(0, CsvDuration::clockToSeconds(''));
+        $this->assertSame(67 * 60 + 14, CsvDuration::clockToSeconds('01:07:14'));
+        $this->assertSame('01:07:14', CsvDuration::formatClock(67 * 60 + 14));
+        $this->assertNull(CsvDuration::clockToSeconds('90'));
+        $this->assertNull(CsvDuration::clockToSeconds('1,5'));
+        $this->assertNull(CsvDuration::clockToSeconds('01:07'));
+    }
 }

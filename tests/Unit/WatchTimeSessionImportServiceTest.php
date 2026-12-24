@@ -22,11 +22,11 @@ class WatchTimeSessionImportServiceTest extends TestCase
     public function it_parses_italian_semicolon_csv_with_lesson_match(): void
     {
         $path = $this->csv("\xEF\xBB\xBF"."inizio;fine;minuti_video;minuti_scorm;lezione\n"
-            ."28/03/2026 09:00;28/03/2026 10:30;90;0;\n"
-            ."28/03/2026 14:00;28/03/2026 15:00;0;1,5;Introduzione\n"
-            ."32/13/2026 09:00;28/03/2026 10:00;10;0;\n"
-            ."28/03/2026 18:00;28/03/2026 17:00;10;0;\n"
-            ."28/03/2026 11:00;28/03/2026 12:00;5;0;Capitolo assente\n");
+            ."28/03/2026 09:00;28/03/2026 10:30;01:30:00;00:00:00;\n"
+            ."28/03/2026 14:00;28/03/2026 15:00;00:00:00;00:01:30;Introduzione\n"
+            ."32/13/2026 09:00;28/03/2026 10:00;00:10:00;00:00:00;\n"
+            ."28/03/2026 18:00;28/03/2026 17:00;00:10:00;00:00:00;\n"
+            ."28/03/2026 11:00;28/03/2026 12:00;00:05:00;00:00:00;Capitolo assente\n");
 
         $parsed = $this->service->parse($path, ['introduzione' => 'lesson-1']);
 
@@ -47,7 +47,7 @@ class WatchTimeSessionImportServiceTest extends TestCase
     public function it_accepts_english_comma_headers(): void
     {
         $path = $this->csv("started_at,ended_at,video_minutes,scorm_minutes,lesson\n"
-            ."2026-04-01 08:15,2026-04-01 09:00,45,0,Modulo 1\n");
+            ."2026-04-01 08:15,2026-04-01 09:00,00:45:00,00:00:00,Modulo 1\n");
 
         $parsed = $this->service->parse($path, ['modulo 1' => 'abc']);
 
@@ -61,9 +61,9 @@ class WatchTimeSessionImportServiceTest extends TestCase
     public function it_reads_optional_ip_and_user_agent(): void
     {
         $path = $this->csv("inizio;fine;minuti_video;minuti_scorm;lezione;ip;user_agent\n"
-            ."28/03/2026 09:00;28/03/2026 10:00;30;0;;192.0.2.10;Mozilla/5.0 Chrome/120.0.0.0\n"
-            ."28/03/2026 11:00;28/03/2026 12:00;15;0;;;;\n"
-            ."28/03/2026 13:00;28/03/2026 14:00;10;0;;non-un-ip;\n");
+            ."28/03/2026 09:00;28/03/2026 10:00;00:30:00;00:00:00;;192.0.2.10;Mozilla/5.0 Chrome/120.0.0.0\n"
+            ."28/03/2026 11:00;28/03/2026 12:00;00:15:00;00:00:00;;;;\n"
+            ."28/03/2026 13:00;28/03/2026 14:00;00:10:00;00:00:00;;non-un-ip;\n");
 
         $parsed = $this->service->parse($path, []);
 
@@ -91,6 +91,21 @@ class WatchTimeSessionImportServiceTest extends TestCase
         $this->assertSame(67 * 60 + 14, $parsed['rows'][1]['scorm_seconds']);
         $this->assertCount(1, $parsed['errors']);
         $this->assertStringContainsString('durata', $parsed['errors'][0]);
+    }
+
+    #[Test]
+    public function it_rejects_numeric_minute_durations(): void
+    {
+        $path = $this->csv("inizio;fine;minuti_video;minuti_scorm\n"
+            ."28/03/2026 09:00;28/03/2026 10:30;90;0\n"
+            ."28/03/2026 14:00;28/03/2026 15:00;0;1,5\n");
+
+        $parsed = $this->service->parse($path, []);
+
+        $this->assertSame([], $parsed['rows']);
+        $this->assertCount(2, $parsed['errors']);
+        $this->assertStringContainsString('hh:mm:ss', $parsed['errors'][0]);
+        $this->assertStringContainsString('hh:mm:ss', $parsed['errors'][1]);
     }
 
     #[Test]

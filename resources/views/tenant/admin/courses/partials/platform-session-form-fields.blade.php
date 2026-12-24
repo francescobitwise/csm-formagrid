@@ -2,8 +2,7 @@
     $prefix = (string) ($prefix ?? 'platform');
     $startedValue = (string) ($started ?? '');
     $endedValue = (string) ($ended ?? '');
-    $minutesValue = $permanenceMinutes ?? 0;
-    $secondsValue = $permanenceSeconds ?? 0;
+    $permanenceValue = (string) ($permanence ?? '00:00:00');
     $ipValue = (string) ($ipAddress ?? '');
 @endphp
 
@@ -24,22 +23,14 @@
                value="{{ $endedValue }}"
                class="input input-bordered w-full input-sm">
     </div>
-    <div class="form-control w-full">
-        <label class="label py-1" for="permanence_minutes_{{ $prefix }}">
-            <span class="label-text text-xs font-semibold">Minuti permanenza</span>
-        </label>
-        <input id="permanence_minutes_{{ $prefix }}" type="number" min="0" step="1" name="permanence_minutes" required
-               value="{{ $minutesValue }}"
-               class="input input-bordered w-full input-sm">
-    </div>
-    <div class="form-control w-full">
-        <label class="label py-1" for="permanence_seconds_{{ $prefix }}">
-            <span class="label-text text-xs font-semibold">Secondi permanenza</span>
-        </label>
-        <input id="permanence_seconds_{{ $prefix }}" type="number" min="0" max="59" step="1" name="permanence_seconds" required
-               value="{{ $secondsValue }}"
-               class="input input-bordered w-full input-sm">
-    </div>
+</div>
+<div class="form-control w-full">
+    <label class="label py-1" for="permanence_{{ $prefix }}">
+        <span class="label-text text-xs font-semibold">Permanenza</span>
+    </label>
+    <input id="permanence_{{ $prefix }}" type="text" name="permanence" required
+           value="{{ $permanenceValue }}" placeholder="hh:mm:ss" inputmode="numeric"
+           class="input input-bordered w-full input-sm font-mono">
 </div>
 <div class="form-control w-full">
     <label class="label py-1" for="platform_ip_address_{{ $prefix }}">

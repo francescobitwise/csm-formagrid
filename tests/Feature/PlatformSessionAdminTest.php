@@ -61,7 +61,10 @@ class PlatformSessionAdminTest extends TestCase
             ->assertSee('import-platform-modal', false)
             ->assertSee('Elimina tutti gli accessi')
             ->assertSee('Confronto tempi')
-            ->assertSee('learner-time-chart', false);
+            ->assertSee('learner-time-chart', false)
+            ->assertSee('Modifica date')
+            ->assertSee('Permanenza piattaforma')
+            ->assertSee('Sostituisci gli accessi già presenti');
 
         $admin->forceFill(['current_session_id' => null])->save();
 
@@ -69,8 +72,7 @@ class PlatformSessionAdminTest extends TestCase
             ->put(route('tenant.admin.courses.learners.time.platform-sessions.update', [$course, $enrollment, $sessionId]), [
                 'started_at' => '2026-12-17T14:27:10',
                 'ended_at' => '2026-12-17T15:35:40',
-                'permanence_minutes' => 24,
-                'permanence_seconds' => 12,
+                'permanence' => '00:24:12',
                 'ip_address' => '192.168.10.107',
             ])
             ->assertRedirect()
@@ -148,5 +150,56 @@ class PlatformSessionAdminTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(0, DB::table('platform_sessions')->where('user_id', $learner->id)->count());
+    }
+
+    #[Test]
+    public function admin_can_replace_platform_accesses_on_import(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'must_change_password' => false,
+        ]);
+        $learner = User::factory()->create([
+            'role' => 'learner',
+            'must_change_password' => false,
+        ]);
+        $course = Course::query()->create([
+            'title' => 'Corso prova',
+            'slug' => 'corso-prova-platform-replace',
+            'status' => 'published',
+        ]);
+        $enrollment = Enrollment::query()->create([
+            'user_id' => $learner->id,
+            'course_id' => $course->id,
+            'status' => 'active',
+            'enrolled_at' => now(),
+        ]);
+
+        (new PlatformSessionService)->createManual(
+            (string) $learner->id,
+            Carbon::parse('2026-12-16 09:00:00', 'Europe/Rome'),
+            Carbon::parse('2026-12-16 10:00:00', 'Europe/Rome'),
+            30 * 60,
+            '192.168.10.10',
+        );
+
+        $csv = UploadedFile::fake()->createWithContent(
+            'accessi.csv',
+            "ingresso;uscita;permanenza;ip\n"
+            ."17/12/2026 14:27:10;17/12/2026 15:35:40;00:24:12;192.168.10.107\n",
+        );
+
+        $this->actingAs($admin)
+            ->post(route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]), [
+                'csv_file' => $csv,
+                'replace_existing' => '1',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $rows = DB::table('platform_sessions')->where('user_id', $learner->id)->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame(24 * 60 + 12, (int) $rows[0]->total_seconds);
+        $this->assertSame('192.168.10.107', $rows[0]->ip_address);
     }
 }

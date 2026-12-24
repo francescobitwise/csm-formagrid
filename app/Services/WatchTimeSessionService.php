@@ -211,8 +211,8 @@ class WatchTimeSessionService
             return false;
         }
 
-        $videoSeconds = $this->keepUnchangedRemainder(max(0, $videoSeconds), (int) $current->video_seconds);
-        $scormSeconds = $this->keepUnchangedRemainder(max(0, $scormSeconds), (int) $current->scorm_seconds);
+        $videoSeconds = max(0, $videoSeconds);
+        $scormSeconds = max(0, $scormSeconds);
         $documentSeconds = (int) ($current->document_seconds ?? 0);
         $startedAt = $startedAt->copy()->utc();
         $endedAt = $endedAt->copy()->utc();
@@ -248,15 +248,6 @@ class WatchTimeSessionService
         $value = trim((string) $value);
 
         return $value === '' ? null : $value;
-    }
-
-    private function keepUnchangedRemainder(int $submittedSeconds, int $previousSeconds): int
-    {
-        if (intdiv($previousSeconds, 60) === intdiv($submittedSeconds, 60)) {
-            return $previousSeconds;
-        }
-
-        return $submittedSeconds;
     }
 
     public function deleteAll(string $enrollmentId, string $courseId): int

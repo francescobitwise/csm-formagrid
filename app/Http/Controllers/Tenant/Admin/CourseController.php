@@ -17,6 +17,7 @@ use App\Services\PlatformSessionService;
 use App\Services\SessionLessonProgressService;
 use App\Services\WatchTimeSessionImportService;
 use App\Services\WatchTimeSessionService;
+use App\Support\CsvDuration;
 use App\Support\MediaStorage;
 use App\Support\TenantPdfLogo;
 use App\Support\TenantPermissions;
@@ -357,8 +358,8 @@ class CourseController extends Controller
             $data['lesson_id'] ?? null,
             $this->sessionInstant($data['started_at']),
             $this->sessionInstant($data['ended_at']),
-            max(0, (int) $data['video_minutes']) * 60,
-            max(0, (int) $data['scorm_minutes']) * 60,
+            $data['video_seconds'],
+            $data['scorm_seconds'],
             $request->user()?->id,
             $data['ip_address'] ?? null,
             $data['user_agent'] ?? null,
@@ -385,8 +386,8 @@ class CourseController extends Controller
             $data['lesson_id'] ?? null,
             $this->sessionInstant($data['started_at']),
             $this->sessionInstant($data['ended_at']),
-            max(0, (int) $data['video_minutes']) * 60,
-            max(0, (int) $data['scorm_minutes']) * 60,
+            $data['video_seconds'],
+            $data['scorm_seconds'],
             $request->user()?->id,
             $data['ip_address'] ?? null,
             $data['user_agent'] ?? null,
@@ -453,11 +454,17 @@ class CourseController extends Controller
 
         $request->validate([
             'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+            'replace_existing' => ['sometimes', 'boolean'],
         ], [
             'csv_file.required' => 'Seleziona un file CSV.',
             'csv_file.mimes' => 'Il file deve essere un CSV.',
             'csv_file.max' => 'Il file supera i 2 MB.',
         ]);
+
+        $replace = $request->boolean('replace_existing');
+        if ($replace) {
+            $this->assertTenantAdmin($request, 'Solo l\'amministratore può sostituire le sessioni esistenti.');
+        }
 
         $lessonIds = [];
         foreach ($this->lessonsForCourse($course) as $lesson) {
@@ -469,8 +476,24 @@ class CourseController extends Controller
 
         $parsed = $import->parse($request->file('csv_file')->getRealPath(), $lessonIds);
         $actorId = $request->user()?->id;
+        $created = count($parsed['rows']);
+        $previousLessonIds = [];
 
-        DB::transaction(function () use ($parsed, $sessions, $enrollment, $course, $actorId) {
+        if ($replace && $created > 0) {
+            $previousLessonIds = DB::table('watch_time_sessions')
+                ->where('enrollment_id', $enrollment->id)
+                ->where('course_id', $course->id)
+                ->whereNotNull('lesson_id')
+                ->distinct()
+                ->pluck('lesson_id')
+                ->all();
+        }
+
+        DB::transaction(function () use ($parsed, $sessions, $enrollment, $course, $actorId, $replace, $created) {
+            if ($replace && $created > 0) {
+                $sessions->deleteAll((string) $enrollment->id, (string) $course->id);
+            }
+
             foreach ($parsed['rows'] as $row) {
                 $sessions->createManual(
                     (string) $enrollment->id,
@@ -488,9 +511,10 @@ class CourseController extends Controller
             }
         });
 
-        $created = count($parsed['rows']);
         $toast = match (true) {
             $created === 0 => 'Nessuna sessione importata.',
+            $replace && $created === 1 => 'Sostituite le sessioni: importata 1 sessione.',
+            $replace => "Sostituite le sessioni: importate {$created} sessioni.",
             $created === 1 => 'Importata 1 sessione.',
             default => "Importate {$created} sessioni.",
         };
@@ -498,7 +522,7 @@ class CourseController extends Controller
             $toast .= ' Alcune righe non sono state importate.';
         }
 
-        $touchedLessons = [];
+        $touchedLessons = $previousLessonIds;
         foreach ($parsed['rows'] as $row) {
             if (is_string($row['lesson_id'] ?? null) && $row['lesson_id'] !== '') {
                 $touchedLessons[] = $row['lesson_id'];
@@ -532,7 +556,7 @@ class CourseController extends Controller
             $userId,
             $this->sessionInstant($data['started_at']),
             $this->sessionInstant($data['ended_at']),
-            $this->platformSeconds($data),
+            $data['permanence_seconds'],
             $data['ip_address'] ?? null,
         );
 
@@ -550,7 +574,7 @@ class CourseController extends Controller
             $userId,
             $this->sessionInstant($data['started_at']),
             $this->sessionInstant($data['ended_at']),
-            $this->platformSeconds($data),
+            $data['permanence_seconds'],
             $data['ip_address'] ?? null,
         );
 
@@ -596,16 +620,27 @@ class CourseController extends Controller
 
         $request->validate([
             'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+            'replace_existing' => ['sometimes', 'boolean'],
         ], [
             'csv_file.required' => 'Seleziona un file CSV.',
             'csv_file.mimes' => 'Il file deve essere un CSV.',
             'csv_file.max' => 'Il file supera i 2 MB.',
         ]);
 
+        $replace = $request->boolean('replace_existing');
+        if ($replace) {
+            $this->assertTenantAdmin($request, 'Solo l\'amministratore può sostituire gli accessi esistenti.');
+        }
+
         $parsed = $import->parse($request->file('csv_file')->getRealPath());
         $userId = $this->enrollmentUserId($enrollment);
+        $created = count($parsed['rows']);
 
-        DB::transaction(function () use ($parsed, $sessions, $userId) {
+        DB::transaction(function () use ($parsed, $sessions, $userId, $replace, $created) {
+            if ($replace && $created > 0) {
+                $sessions->deleteAll($userId);
+            }
+
             foreach ($parsed['rows'] as $row) {
                 $sessions->createManual(
                     $userId,
@@ -618,9 +653,10 @@ class CourseController extends Controller
             }
         });
 
-        $created = count($parsed['rows']);
         $toast = match (true) {
             $created === 0 => 'Nessun accesso in piattaforma importato.',
+            $replace && $created === 1 => 'Sostituiti gli accessi: importato 1 accesso in piattaforma.',
+            $replace => "Sostituiti gli accessi: importati {$created} accessi in piattaforma.",
             $created === 1 => 'Importato 1 accesso in piattaforma.',
             default => "Importati {$created} accessi in piattaforma.",
         };
@@ -845,15 +881,15 @@ class CourseController extends Controller
     }
 
     /**
-     * @return array{started_at: string, ended_at: string, video_minutes: int, scorm_minutes: int, lesson_id: ?string, ip_address: ?string, user_agent: ?string}
+     * @return array{started_at: string, ended_at: string, video_seconds: int, scorm_seconds: int, lesson_id: ?string, ip_address: ?string, user_agent: ?string}
      */
     private function validateSessionTimes(Request $request, Course $course): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'started_at' => ['required', 'date'],
             'ended_at' => ['required', 'date', 'after_or_equal:started_at'],
-            'video_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'scorm_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'video_duration' => ['required', 'string', 'max:16'],
+            'scorm_duration' => ['required', 'string', 'max:16'],
             'ip_address' => ['nullable', 'ip', 'max:45'],
             'user_agent' => ['nullable', 'string', 'max:2000'],
             'lesson_id' => ['nullable', 'uuid', Rule::exists('lessons', 'id')->where(function ($query) use ($course) {
@@ -867,29 +903,29 @@ class CourseController extends Controller
             'ended_at.required' => 'Indica la fine della sessione.',
             'ended_at.date' => 'La fine non è una data valida.',
             'ended_at.after_or_equal' => 'La fine deve essere uguale o successiva all\'inizio.',
-            'video_minutes.required' => 'Indica i minuti video.',
-            'video_minutes.integer' => 'I minuti video devono essere un numero intero.',
-            'video_minutes.min' => 'I minuti video non possono essere negativi.',
-            'scorm_minutes.required' => 'Indica i minuti SCORM.',
-            'scorm_minutes.integer' => 'I minuti SCORM devono essere un numero intero.',
-            'scorm_minutes.min' => 'I minuti SCORM non possono essere negativi.',
+            'video_duration.required' => 'Indica la durata video in hh:mm:ss.',
+            'scorm_duration.required' => 'Indica la durata SCORM in hh:mm:ss.',
             'lesson_id.exists' => 'La lezione non appartiene a questo corso.',
             'lesson_id.uuid' => 'La lezione non è valida.',
             'ip_address.ip' => 'L\'indirizzo IP non è valido.',
             'user_agent.max' => 'Lo user agent supera i 2000 caratteri.',
         ]);
+
+        $data['video_seconds'] = $this->clockSeconds((string) $data['video_duration'], 'video_duration', 'La durata video deve essere hh:mm:ss, ad esempio 01:07:14.');
+        $data['scorm_seconds'] = $this->clockSeconds((string) $data['scorm_duration'], 'scorm_duration', 'La durata SCORM deve essere hh:mm:ss, ad esempio 01:07:14.');
+
+        return $data;
     }
 
     /**
-     * @return array{started_at: string, ended_at: string, permanence_minutes: int, permanence_seconds: int, ip_address: ?string}
+     * @return array{started_at: string, ended_at: string, permanence_seconds: int, ip_address: ?string}
      */
     private function validatePlatformSessionTimes(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'started_at' => ['required', 'date'],
             'ended_at' => ['required', 'date', 'after_or_equal:started_at'],
-            'permanence_minutes' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'permanence_seconds' => ['required', 'integer', 'min:0', 'max:59'],
+            'permanence' => ['required', 'string', 'max:16'],
             'ip_address' => ['nullable', 'ip', 'max:45'],
         ], [
             'started_at.required' => 'Indica l\'ingresso.',
@@ -897,23 +933,23 @@ class CourseController extends Controller
             'ended_at.required' => 'Indica l\'uscita.',
             'ended_at.date' => 'L\'uscita non è una data valida.',
             'ended_at.after_or_equal' => 'L\'uscita deve essere uguale o successiva all\'ingresso.',
-            'permanence_minutes.required' => 'Indica i minuti di permanenza.',
-            'permanence_minutes.integer' => 'I minuti di permanenza devono essere un numero intero.',
-            'permanence_minutes.min' => 'I minuti di permanenza non possono essere negativi.',
-            'permanence_seconds.required' => 'Indica i secondi di permanenza.',
-            'permanence_seconds.integer' => 'I secondi di permanenza devono essere un numero intero.',
-            'permanence_seconds.min' => 'I secondi di permanenza non possono essere negativi.',
-            'permanence_seconds.max' => 'I secondi di permanenza devono essere tra 0 e 59.',
+            'permanence.required' => 'Indica la permanenza in hh:mm:ss.',
             'ip_address.ip' => 'L\'indirizzo IP non è valido.',
         ]);
+
+        $data['permanence_seconds'] = $this->clockSeconds((string) $data['permanence'], 'permanence', 'La permanenza deve essere hh:mm:ss, ad esempio 02:54:37.');
+
+        return $data;
     }
 
-    /**
-     * @param  array{permanence_minutes: int, permanence_seconds: int}  $data
-     */
-    private function platformSeconds(array $data): int
+    private function clockSeconds(string $raw, string $field, string $message): int
     {
-        return max(0, (int) $data['permanence_minutes']) * 60 + max(0, (int) $data['permanence_seconds']);
+        $seconds = CsvDuration::clockToSeconds($raw);
+        if ($seconds === null) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+
+        return $seconds;
     }
 
     private function enrollmentUserId(Enrollment $enrollment): string

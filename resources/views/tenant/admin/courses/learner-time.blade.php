@@ -1,14 +1,4 @@
 @php
-    $fmt = function (int $sec): string {
-        $sign = $sec < 0 ? '-' : '';
-        $sec = abs($sec);
-        $h = intdiv($sec, 3600);
-        $m = intdiv($sec % 3600, 60);
-        if ($h > 0) {
-            return $sign.$h.'h '.$m.'m';
-        }
-        return $sign.$m.'m';
-    };
     $browser = function (?string $ua): string {
         $ua = trim((string) $ua);
         if ($ua === '') {
@@ -45,6 +35,8 @@
     $canEditEnrollment = auth()->user()?->tenantRoleValue() === \App\Enums\UserRole::Admin->value;
     $enrolledValue = old('enrolled_at', $enrollment->enrolled_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
     $registeredValue = old('registered_at', $enrollment->user?->created_at?->timezone('Europe/Rome')->format('Y-m-d\TH:i') ?? '');
+    $platformTotalSeconds = (int) $platformSessions->sum(fn ($access) => (int) ($access->total_seconds ?? 0));
+    $clock = fn (int $seconds): string => \App\Support\CsvDuration::formatClock($seconds);
 @endphp
 
 <x-layouts.tenant :title="$course->title.' — Dettaglio tempi'">
@@ -72,45 +64,19 @@
             </x-slot:actions>
         </x-ui.page-header>
 
-        <div class="flex flex-col gap-4 border-b border-base-300 px-4 py-4 lg:px-6">
-            @if ($canEditEnrollment)
-                <form method="post" action="{{ route('tenant.admin.courses.learners.enrolled-at.update', [$course, $enrollment]) }}" class="flex flex-wrap items-end gap-2">
-                    @csrf
-                    @method('PUT')
-                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                        Iscritto al corso il
-                        <input type="datetime-local" name="enrolled_at" value="{{ $enrolledValue }}" required class="input input-bordered input-sm">
-                    </label>
-                    <button type="submit" class="btn btn-outline btn-sm">Salva data corso</button>
-                    <span class="text-xs text-base-content/60">Ora italiana. Compare nel PDF come data di iscrizione al corso.</span>
-                </form>
-                @error('enrolled_at')
-                    <p class="text-xs text-error">{{ $message }}</p>
-                @enderror
-                @if ($enrollment->user)
-                    <form method="post" action="{{ route('tenant.admin.courses.learners.registered-at.update', [$course, $enrollment]) }}" class="flex flex-wrap items-end gap-2">
-                        @csrf
-                        @method('PUT')
-                        <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                            Iscritto in piattaforma il
-                            <input type="datetime-local" name="registered_at" value="{{ $registeredValue }}" required class="input input-bordered input-sm">
-                        </label>
-                        <button type="submit" class="btn btn-outline btn-sm">Salva data piattaforma</button>
-                        <span class="text-xs text-base-content/60">Ora italiana. È la data di creazione dell’account e compare nel PDF.</span>
-                    </form>
-                    @error('registered_at')
-                        <p class="text-xs text-error">{{ $message }}</p>
-                    @enderror
-                @endif
-            @else
-                <p class="text-sm text-base-content/70">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-4 py-4 lg:px-6">
+            <div class="space-y-1 text-sm text-base-content/70">
+                <p>
                     Iscritto al corso il
                     <strong class="text-base-content">{{ $enrollment->enrolled_at?->timezone('Europe/Rome')->format('d/m/Y H:i') ?? '—' }}</strong>
                 </p>
-                <p class="text-sm text-base-content/70">
+                <p>
                     Iscritto in piattaforma il
                     <strong class="text-base-content">{{ $enrollment->user?->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') ?? '—' }}</strong>
                 </p>
+            </div>
+            @if ($canEditEnrollment)
+                <button type="button" class="btn btn-outline btn-sm" data-modal-open="enrollment-dates-modal">Modifica date</button>
             @endif
         </div>
 
@@ -124,16 +90,14 @@
             </button>
         </x-admin.report-period-filter>
 
-        <div class="grid gap-3 border-b border-base-300 px-4 py-5 sm:grid-cols-2 lg:grid-cols-5 lg:px-6">
+        <div class="grid gap-3 border-b border-base-300 px-4 py-5 sm:grid-cols-3 lg:px-6">
             <x-ui.stat title="Sessioni" :value="(int) ($sessionSummary['count'] ?? 0)" />
-            <x-ui.stat title="Video (totale)" :value="$fmt((int) ($sessionSummary['video_seconds'] ?? 0))" />
-            <x-ui.stat title="SCORM (totale)" :value="$fmt((int) ($sessionSummary['scorm_seconds'] ?? 0))" />
-            <x-ui.stat title="Documenti (totale)" :value="$fmt((int) ($sessionSummary['document_seconds'] ?? 0))" />
             <x-ui.stat
                 title="Totale tempo visto"
-                :value="$fmt((int) ($sessionSummary['total_seconds'] ?? 0))"
+                :value="$fmtPlatform((int) ($sessionSummary['total_seconds'] ?? 0))"
                 class="border border-primary/20 bg-primary/5"
             />
+            <x-ui.stat title="Permanenza piattaforma" :value="$fmtPlatform($platformTotalSeconds)" />
         </div>
 
         @include('tenant.admin.courses.partials.learner-time-chart')
@@ -185,17 +149,17 @@
                         @endphp
                         <tr>
                             <td>
-                                <div class="text-sm font-medium whitespace-nowrap">{{ $start->format('d/m/Y H:i') }}</div>
+                                <div class="text-sm font-medium whitespace-nowrap">{{ $start->format('d/m/Y H:i:s') }}</div>
                                 <div class="text-xs text-base-content/60">{{ $start->locale('it')->isoFormat('dddd') }}</div>
                             </td>
-                            <td class="text-sm whitespace-nowrap">{{ $end->format('d/m/Y H:i') }}</td>
+                            <td class="text-sm whitespace-nowrap">{{ $end->format('d/m/Y H:i:s') }}</td>
                             <td class="max-w-xs text-sm">{{ $chapter !== '' ? $chapter : '—' }}</td>
                             <td class="text-sm">{{ $browser($s->user_agent ?? null) }}</td>
                             <td class="text-sm font-mono">{{ $s->ip_address ?? '—' }}</td>
-                            <td class="text-right text-sm tabular-nums">{{ $fmt($video) }}</td>
-                            <td class="text-right text-sm tabular-nums">{{ $fmt($scorm) }}</td>
-                            <td class="text-right text-sm tabular-nums">{{ $fmt($document) }}</td>
-                            <td class="text-right text-sm font-semibold tabular-nums">{{ $fmt($total) }}</td>
+                            <td class="text-right text-sm tabular-nums">{{ $fmtPlatform($video) }}</td>
+                            <td class="text-right text-sm tabular-nums">{{ $fmtPlatform($scorm) }}</td>
+                            <td class="text-right text-sm tabular-nums">{{ $fmtPlatform($document) }}</td>
+                            <td class="text-right text-sm font-semibold tabular-nums">{{ $fmtPlatform($total) }}</td>
                             @tenantcan('content.courses.manage')
                                 <td class="text-right">
                                     <div class="flex items-center justify-end gap-2">
@@ -215,7 +179,7 @@
                                     <dialog id="edit-session-{{ $s->id }}" class="modal text-left">
                                         <div class="modal-box max-w-lg">
                                             <h3 class="text-base font-semibold">Modifica sessione</h3>
-                                            <p class="mt-1 text-xs text-base-content/60">{{ $start->format('d/m/Y H:i') }} – {{ $end->format('d/m/Y H:i') }}</p>
+                                            <p class="mt-1 text-xs text-base-content/60">{{ $start->format('d/m/Y H:i:s') }} – {{ $end->format('d/m/Y H:i:s') }}</p>
                                             <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.time.sessions.update', [$course, $enrollment, $s->id]) }}">
                                                 @csrf
                                                 @method('PUT')
@@ -224,10 +188,10 @@
                                                 @include('tenant.admin.courses.partials.session-form-fields', [
                                                     'prefix' => $s->id,
                                                     'lessons' => $lessons,
-                                                    'started' => $editing ? old('started_at') : $start->format('Y-m-d\\TH:i'),
-                                                    'ended' => $editing ? old('ended_at') : $end->format('Y-m-d\\TH:i'),
-                                                    'videoMinutes' => $editing ? old('video_minutes') : (int) floor($video / 60),
-                                                    'scormMinutes' => $editing ? old('scorm_minutes') : (int) floor($scorm / 60),
+                                                    'started' => $editing ? old('started_at') : $start->format('Y-m-d\\TH:i:s'),
+                                                    'ended' => $editing ? old('ended_at') : $end->format('Y-m-d\\TH:i:s'),
+                                                    'videoDuration' => $editing ? old('video_duration') : $clock($video),
+                                                    'scormDuration' => $editing ? old('scorm_duration') : $clock($scorm),
                                                     'lessonId' => $editing ? old('lesson_id') : ($s->lesson_id ?? ''),
                                                     'ipAddress' => $editing ? old('ip_address') : ($s->ip_address ?? ''),
                                                     'userAgent' => $editing ? old('user_agent') : $agentValue,
@@ -277,9 +241,6 @@
                 </div>
         @endif
 
-        @php
-            $platformTotalSeconds = (int) $platformSessions->sum(fn ($access) => (int) ($access->total_seconds ?? 0));
-        @endphp
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-base-300 px-4 py-4 lg:px-6">
             <div>
                 <h2 class="text-sm font-semibold">Accessi alla piattaforma</h2>
@@ -356,8 +317,7 @@
                                                         'prefix' => 'platform_'.$access->id,
                                                         'started' => $editingPlatform ? old('started_at') : $accessStart->format('Y-m-d\\TH:i:s'),
                                                         'ended' => $editingPlatform ? old('ended_at') : $accessEnd->format('Y-m-d\\TH:i:s'),
-                                                        'permanenceMinutes' => $editingPlatform ? old('permanence_minutes') : intdiv($accessSeconds, 60),
-                                                        'permanenceSeconds' => $editingPlatform ? old('permanence_seconds') : ($accessSeconds % 60),
+                                                        'permanence' => $editingPlatform ? old('permanence') : $clock($accessSeconds),
                                                         'ipAddress' => $editingPlatform ? old('ip_address') : ($access->ip_address ?? ''),
                                                     ])
                                                     <div class="modal-action mt-2">
@@ -404,8 +364,8 @@
                             'lessons' => $lessons,
                             'started' => $creating ? old('started_at') : '',
                             'ended' => $creating ? old('ended_at') : '',
-                            'videoMinutes' => $creating ? old('video_minutes', 0) : 0,
-                            'scormMinutes' => $creating ? old('scorm_minutes', 0) : 0,
+                            'videoDuration' => $creating ? old('video_duration', '00:00:00') : '00:00:00',
+                            'scormDuration' => $creating ? old('scorm_duration', '00:00:00') : '00:00:00',
                             'lessonId' => $creating ? old('lesson_id') : '',
                             'ipAddress' => $creating ? old('ip_address') : '',
                             'userAgent' => $creating ? old('user_agent') : '',
@@ -432,16 +392,24 @@
                         <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> (facoltativi).
                         Durata in <span class="font-mono">hh:mm:ss</span>, ad esempio <span class="font-mono">01:07:14</span>.
                         Date nel formato <span class="font-mono">gg/mm/aaaa hh:mm</span>.
+                        Senza la spunta, l’import aggiunge sessioni.
                     </p>
                     <a href="{{ route('tenant.admin.courses.learners.time.sessions.template', [$course, $enrollment]) }}"
                        data-no-loader
                        class="mt-3 inline-block link link-primary text-xs font-semibold">
                         Scarica il modello CSV
                     </a>
-                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.sessions.import', [$course, $enrollment]) }}">
+                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.sessions.import', [$course, $enrollment]) }}"
+                          onsubmit="return !this.replace_existing?.checked || confirm('Sostituire tutte le sessioni di questo corsista su questo corso con quelle del CSV? Anche quelle fuori dal periodo filtrato. Non si può annullare.');">
                         @csrf
                         <input type="hidden" name="_form" value="import">
                         <input id="csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
+                        @if ($canEditEnrollment)
+                            <label class="flex items-start gap-2 text-xs text-base-content/80">
+                                <input type="checkbox" name="replace_existing" value="1" class="checkbox checkbox-sm mt-0.5" @checked(old('_form') === 'import' && old('replace_existing'))>
+                                <span>Sostituisci le sessioni già presenti. Verranno eliminate prima di importare il file.</span>
+                            </label>
+                        @endif
                         <div class="modal-action mt-2">
                             <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
                             <button type="submit" class="btn btn-primary btn-sm">Importa CSV</button>
@@ -474,8 +442,7 @@
                             'prefix' => 'platform_new',
                             'started' => $creatingPlatform ? old('started_at') : '',
                             'ended' => $creatingPlatform ? old('ended_at') : '',
-                            'permanenceMinutes' => $creatingPlatform ? old('permanence_minutes', 0) : 0,
-                            'permanenceSeconds' => $creatingPlatform ? old('permanence_seconds', 0) : 0,
+                            'permanence' => $creatingPlatform ? old('permanence', '00:00:00') : '00:00:00',
                             'ipAddress' => $creatingPlatform ? old('ip_address') : '',
                         ])
                         <div class="modal-action mt-2">
@@ -498,17 +465,24 @@
                         <span class="font-mono">permanenza</span> in un solo valore <span class="font-mono">hh:mm:ss</span>,
                         ad esempio <span class="font-mono">02:54:37</span>.
                         <span class="font-mono">ip</span> e <span class="font-mono">user_agent</span> sono facoltativi.
-                        L’import aggiunge accessi, non sostituisce quelli già presenti.
+                        Senza la spunta, l’import aggiunge accessi.
                     </p>
                     <a href="{{ route('tenant.admin.courses.learners.time.platform-sessions.template', [$course, $enrollment]) }}"
                        data-no-loader
                        class="mt-3 inline-block link link-primary text-xs font-semibold">
                         Scarica il modello CSV
                     </a>
-                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]) }}">
+                    <form class="mt-4 space-y-3" method="post" enctype="multipart/form-data" action="{{ route('tenant.admin.courses.learners.time.platform-sessions.import', [$course, $enrollment]) }}"
+                          onsubmit="return !this.replace_existing?.checked || confirm('Sostituire tutti gli accessi in piattaforma di questo utente con quelli del CSV? Anche quelli fuori dal periodo filtrato. Valgono per tutti i suoi corsi. Non si può annullare.');">
                         @csrf
                         <input type="hidden" name="_form" value="platform_import">
                         <input id="platform_csv_file" name="csv_file" type="file" accept=".csv,.txt,text/csv" required class="file-input file-input-bordered file-input-sm w-full">
+                        @if ($canEditEnrollment)
+                            <label class="flex items-start gap-2 text-xs text-base-content/80">
+                                <input type="checkbox" name="replace_existing" value="1" class="checkbox checkbox-sm mt-0.5" @checked(old('_form') === 'platform_import' && old('replace_existing'))>
+                                <span>Sostituisci gli accessi già presenti. Verranno eliminati prima di importare il file.</span>
+                            </label>
+                        @endif
                         <div class="modal-action mt-2">
                             <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
                             <button type="submit" class="btn btn-primary btn-sm">Importa CSV</button>
@@ -530,6 +504,49 @@
                 </form>
             </dialog>
         @endtenantcan
+
+        @if ($canEditEnrollment)
+            <dialog id="enrollment-dates-modal" class="modal text-left" data-ui-modal @if ($errors->has('enrolled_at') || $errors->has('registered_at')) data-open-on-load="1" @endif>
+                <div class="modal-box max-w-lg">
+                    <h3 class="text-base font-semibold">Date di iscrizione</h3>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/60">Ora italiana. Le date compaiono nel PDF.</p>
+                    <form class="mt-4 space-y-3" method="post" action="{{ route('tenant.admin.courses.learners.enrolled-at.update', [$course, $enrollment]) }}">
+                        @csrf
+                        @method('PUT')
+                        <label class="form-control w-full">
+                            <span class="label-text text-xs font-semibold">Iscritto al corso il</span>
+                            <input type="datetime-local" name="enrolled_at" value="{{ $enrolledValue }}" required class="input input-bordered input-sm w-full">
+                        </label>
+                        @error('enrolled_at')
+                            <p class="text-xs text-error">{{ $message }}</p>
+                        @enderror
+                        <div class="modal-action mt-2">
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Annulla</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Salva data corso</button>
+                        </div>
+                    </form>
+                    @if ($enrollment->user)
+                        <form class="mt-4 space-y-3 border-t border-base-300 pt-4" method="post" action="{{ route('tenant.admin.courses.learners.registered-at.update', [$course, $enrollment]) }}">
+                            @csrf
+                            @method('PUT')
+                            <label class="form-control w-full">
+                                <span class="label-text text-xs font-semibold">Iscritto in piattaforma il</span>
+                                <input type="datetime-local" name="registered_at" value="{{ $registeredValue }}" required class="input input-bordered input-sm w-full">
+                            </label>
+                            @error('registered_at')
+                                <p class="text-xs text-error">{{ $message }}</p>
+                            @enderror
+                            <div class="modal-action mt-2">
+                                <button type="submit" class="btn btn-outline btn-sm">Salva data piattaforma</button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>Chiudi</button>
+                </form>
+            </dialog>
+        @endif
 
         @if ($errors->any() && $reopenId !== '' && $sessions->contains(fn ($s) => (string) $s->id === $reopenId))
             <script>

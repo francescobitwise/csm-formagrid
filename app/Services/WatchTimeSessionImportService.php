@@ -153,7 +153,7 @@ final class WatchTimeSessionImportService
         $video = $this->minutesToSeconds($this->cell($row, $map['minuti_video'] ?? null));
         $scorm = $this->minutesToSeconds($this->cell($row, $map['minuti_scorm'] ?? null));
         if ($video === null || $scorm === null) {
-            return ['error' => "Riga {$line}: la durata deve essere hh:mm:ss oppure minuti numerici."];
+            return ['error' => "Riga {$line}: la durata deve essere hh:mm:ss, ad esempio 01:07:14."];
         }
 
         $lessonTitle = $this->cell($row, $map['lezione'] ?? null);
@@ -222,7 +222,7 @@ final class WatchTimeSessionImportService
 
     private function minutesToSeconds(string $raw): ?int
     {
-        return CsvDuration::toSeconds($raw);
+        return CsvDuration::clockToSeconds($raw);
     }
 
     /**

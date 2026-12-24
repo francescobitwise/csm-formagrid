@@ -172,7 +172,7 @@
                 @php
                     $ua = trim((string) ($s->user_agent ?? ''));
                     $u = strtolower($ua);
-                    $browser = $ua === '' ? '—' : ($ua === 'manual' ? 'Manuale' : (str_contains($u, 'edg/') ? 'Edge' : (str_contains($u, 'chrome/') ? 'Chrome' : (str_contains($u, 'firefox/') ? 'Firefox' : (str_contains($u, 'safari/') && ! str_contains($u, 'chrome/') ? 'Safari' : 'Browser')))));
+                    $browser = $ua === '' || $ua === 'manual' ? '—' : (str_contains($u, 'edg/') ? 'Edge' : (str_contains($u, 'chrome/') ? 'Chrome' : (str_contains($u, 'firefox/') ? 'Firefox' : (str_contains($u, 'safari/') && ! str_contains($u, 'chrome/') ? 'Safari' : 'Browser'))));
                     $start = \Illuminate\Support\Carbon::parse($s->started_at)->timezone('Europe/Rome');
                     $end = \Illuminate\Support\Carbon::parse($s->ended_at)->timezone('Europe/Rome');
                 @endphp

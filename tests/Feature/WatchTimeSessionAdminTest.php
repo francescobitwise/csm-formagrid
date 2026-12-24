@@ -41,6 +41,10 @@ class WatchTimeSessionAdminTest extends TestCase
             ->assertOk()
             ->assertSee('17/12/2026 14:27:10')
             ->assertSee('00:10:05', false)
+            ->assertSee('Totale tempo visto')
+            ->assertSee('10m 5s')
+            ->assertDontSee('Manuale')
+            ->assertDontSee('sessioni manuali')
             ->assertSee('Sostituisci le sessioni già presenti');
 
         $admin->forceFill(['current_session_id' => null])->save();

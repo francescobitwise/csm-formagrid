@@ -63,7 +63,6 @@ class PlatformSessionAdminTest extends TestCase
             ->assertSee('Confronto tempi')
             ->assertSee('learner-time-chart', false)
             ->assertSee('Modifica date')
-            ->assertSee('Permanenza piattaforma')
             ->assertSee('Sostituisci gli accessi già presenti');
 
         $admin->forceFill(['current_session_id' => null])->save();

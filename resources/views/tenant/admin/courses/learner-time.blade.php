@@ -5,7 +5,7 @@
             return '—';
         }
         if ($ua === 'manual') {
-            return 'Manuale';
+            return '—';
         }
         $u = strtolower($ua);
         if (str_contains($u, 'edg/')) return 'Edge';
@@ -90,22 +90,16 @@
             </button>
         </x-admin.report-period-filter>
 
-        <div class="grid gap-3 border-b border-base-300 px-4 py-5 sm:grid-cols-3 lg:px-6">
-            <x-ui.stat title="Sessioni" :value="(int) ($sessionSummary['count'] ?? 0)" />
-            <x-ui.stat
-                title="Totale tempo visto"
-                :value="$fmtPlatform((int) ($sessionSummary['total_seconds'] ?? 0))"
-                class="border border-primary/20 bg-primary/5"
-            />
-            <x-ui.stat title="Permanenza piattaforma" :value="$fmtPlatform($platformTotalSeconds)" />
-        </div>
-
         @include('tenant.admin.courses.partials.learner-time-chart')
 
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-base-300 px-4 py-4 lg:px-6">
             <div>
                 <h2 class="text-sm font-semibold">Sessioni</h2>
-                <p class="mt-1 text-xs text-base-content/60">Ogni riga è un intervallo di visione, in ora italiana. Le sessioni manuali e quelle importate compaiono come «Manuale».</p>
+                <p class="mt-2 text-sm text-base-content/80">
+                    Totale tempo visto
+                    <strong class="text-base-content">{{ $fmtPlatform((int) ($sessionSummary['total_seconds'] ?? 0)) }}</strong>
+                    <span class="text-base-content/60">· {{ (int) ($sessionSummary['count'] ?? 0) }} {{ (int) ($sessionSummary['count'] ?? 0) === 1 ? 'sessione' : 'sessioni' }}</span>
+                </p>
             </div>
             @tenantcan('content.courses.manage')
                 <div class="flex flex-wrap gap-2">

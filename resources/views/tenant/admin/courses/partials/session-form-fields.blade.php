@@ -70,7 +70,7 @@
             <span class="label-text text-xs font-semibold">User agent</span>
         </label>
         <input id="user_agent_{{ $prefix }}" type="text" name="user_agent" value="{{ $userAgentValue }}"
-               maxlength="2000" placeholder="Facoltativo, altrimenti Manuale"
+               maxlength="2000" placeholder="Facoltativo"
                class="input input-bordered w-full input-sm">
     </div>
 </div>
